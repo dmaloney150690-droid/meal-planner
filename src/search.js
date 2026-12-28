@@ -1,0 +1,219 @@
+import { usable } from "./pantry.js";
+import { priceFor } from "./prices.js";
+import { allocate, packsFor, pantryFor, VAGUE_SHARE } from "./shopping.js";
+import { round } from "./units.js";
+
+// Finds the plan with the lowest score. In order of importance: every meal
+// filled, nothing eaten after it goes off, within budget, protein met, then
+// varied, cheap and little waste. Weights are in pence: 1g of missing protein
+// is worth paying up to £1 for, and a different dish instead of a repeat £3.
+const EMPTY = 1e9, GONE_OFF = 1e7, OVER = 1000, GAP = 100, REPEAT = 300, BACK_TO_BACK = 600, COOK = 60, LIKED = 150, WASTE = 0.5, EXPIRED = 1.5;
+// While searching, going over budget costs less at first, so the search can pass
+// through a dear plan on the way to a better cheap one. The final choice uses OVER.
+const OVER_START = 40;
+
+const isoDay = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+export const dayNo = (iso) => Date.parse(iso) / 864e5;
+
+function random(seed) {
+  let a = Math.imul(seed, 0x9e3779b9);
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Prepares recipes, prices and pantry once. start() returns a running total
+// that batches can be added to and taken from cheaply. It must agree with
+// shoppingList: a test compares the two.
+export function scorer({ inputs, recipes, items, prices, pantry, ratings, buyDate }) {
+  const index = new Map(items.map((it, i) => [it.item, i]));
+  const stock = items.map((it) => pantryFor(pantry, it.item, it.unit));
+  const inPantry = stock.map((s) => s.some((b) => usable(b, buyDate)));
+  const price = items.map((it) => priceFor(prices, inputs.shop, it.item));
+  const perishable = items.map((it) => it.life !== null);
+  const first = dayNo(buyDate), end = isoDay(dayNo(inputs.start) + inputs.days);
+  const goingOff = stock.map((s) => s.map((b) => !!b.useBy && !b.frozen && b.useBy >= buyDate && b.useBy < end));
+  const light = new Map(recipes.map((r) => {
+    const needs = [], vague = [];
+    for (const n of r.needs) {
+      const i = index.get(n.item);
+      if (!n.vagueUnit) { if (stock[i][0]?.qty !== Infinity) needs.push([i, n.qty / r.servings]); }
+      else if (VAGUE_SHARE[n.vagueUnit] && !inPantry[i]) vague.push([i, (n.vagueQty * VAGUE_SHARE[n.vagueUnit]) / r.servings]);
+    }
+    return [r.id, { id: r.id, needs, vague, all: [...needs, ...vague].map(([i]) => i), protein: r.protein, like: (ratings[r.id] ?? 0) > 0 }];
+  }));
+
+  function start() {
+    const total = new Float64Array(items.length), share = new Float64Array(items.length);
+    const cost = new Float64Array(items.length), waste = new Float64Array(items.length), late = new Float64Array(items.length);
+    const batches = new Set(), protein = new Map();
+    let pence = 0, wasted = 0, frozen = 0, bad = 0, extra = 0, gap = 0, empty = 0;
+
+    function price1(i) {
+      pence -= cost[i]; wasted -= waste[i]; bad -= late[i];
+      cost[i] = waste[i] = late[i] = 0;
+      let need = total[i];
+      const it = items[i], p = price[i];
+      if (stock[i].length) {
+        const uses = [];
+        for (const b of batches) for (const [j, per] of b.r.needs) if (j === i) uses.push({ qty: round(per * b.portions), date: isoDay(Math.max(b.day, first)) });
+        uses.sort((a, b) => (a.date < b.date ? -1 : 1));
+        const a = allocate(uses, stock[i], buyDate, it.life);
+        need = a.shortfall;
+        if (a.late > 0 && !it.freezes) late[i] = 1;
+        if (p) a.left.forEach((n, k) => { if (goingOff[i][k]) waste[i] += (EXPIRED * n * p.pence) / p.pack; });
+      }
+      if (p && need > 0.0005) {
+        const packs = packsFor(round(need), p.pack);
+        cost[i] = packs * p.pence;
+        if (perishable[i] && it.life <= 14) waste[i] += WASTE * (packs - need / p.pack) * p.pence;
+      } else if (p && total[i] < 0.0005 && share[i] > 0.0005) cost[i] = Math.max(1, Math.ceil(round(share[i]))) * p.pence;
+      pence += cost[i]; wasted += waste[i]; bad += late[i];
+    }
+
+    // What a batch costs apart from its ingredients: freezer space, food past
+    // its date, effort and repetition.
+    function shape(b, sign) {
+      const offset = b.day - first;
+      let freeze = false;
+      if (offset > 0) for (const i of b.r.all) if (perishable[i] && offset > items[i].life) {
+        if (items[i].freezes) freeze = true;
+        else if (!stock[i].length) bad += sign;
+      }
+      if (freeze) frozen += sign * b.portions;
+      extra += sign * (COOK - (b.r.like ? LIKED : 0));
+      for (const o of batches) if (o !== b && o.r === b.r) extra += sign * (REPEAT + (o.day <= b.last + 1 && b.day <= o.last + 1 ? BACK_TO_BACK : 0));
+    }
+
+    function change(b, sign) {
+      if (sign > 0) batches.add(b);
+      shape(b, sign);
+      if (sign < 0) batches.delete(b);
+      for (const [i, per] of b.r.needs) total[i] += sign * per * b.portions;
+      for (const [i, per] of b.r.vague) share[i] += sign * per * b.portions;
+      for (const i of b.r.all) price1(i);
+    }
+    stock.forEach((s, i) => { if (s.length && s[0].qty !== Infinity) price1(i); });
+
+    return {
+      add: (b) => change(b, 1),
+      remove: (b) => change(b, -1),
+      eat(day, grams) {
+        const before = protein.get(day) ?? 0;
+        if (protein.has(day)) gap -= Math.max(0, inputs.protein - before);
+        protein.set(day, before + grams);
+        gap += Math.max(0, inputs.protein - before - grams);
+      },
+      leaveEmpty: (n) => { empty += n; },
+      result(over = OVER) {
+        const base = EMPTY * empty + GONE_OFF * (bad + Math.max(0, frozen - (inputs.freezer ?? 0))) + pence + wasted + extra + GAP * gap;
+        return { points: base + over * Math.max(0, pence - inputs.budget), pence: Math.round(pence), gap };
+      },
+    };
+  }
+  return { start, light };
+}
+
+// slots: [{ id, day, meal, recipeId, cooked, portions, done?, leftover? }]
+function load(state, light, slots) {
+  const batches = new Map();
+  for (const s of slots) {
+    state.eat(s.day, s.recipeId ? s.portions * light.get(s.recipeId).protein : 0);
+    if (!s.recipeId) state.leaveEmpty(1);
+    else if (!s.done && !s.leftover) {
+      const b = batches.get(s.cooked);
+      if (b) { b.portions += s.portions; b.last = Math.max(b.last, s.day); b.day = Math.min(b.day, s.day); }
+      else batches.set(s.cooked, { r: light.get(s.recipeId), day: s.day, last: s.day, portions: s.portions });
+    }
+  }
+  for (const b of batches.values()) state.add(b);
+}
+
+export function scoreSlots({ start, light }, slots) {
+  const state = start();
+  load(state, light, slots);
+  return state.result();
+}
+
+// Fills every slot not marked fixed. options: meal -> recipes allowed there.
+// Tries random changes, accepting worse ones less and less often, then checks
+// every single change until none helps.
+export function search(slots, options, tools, { batch, seed = 1, effort = 1 }) {
+  const { start, light } = tools, rand = random(seed), state = start();
+  load(state, light, slots.filter((s) => s.fixed));
+  const free = slots.filter((s) => !s.fixed && options[s.meal].length);
+  state.leaveEmpty(slots.filter((s) => !s.fixed).length - free.length);
+  for (const s of slots) if (!s.fixed) state.eat(s.day, 0);
+  if (!free.length) return slots;
+
+  // group[k] is the batch slot k eats from: { r, day, last, portions, at: [k, …] }
+  const group = free.map(() => null);
+  const next = free.map((s) => (batch ? free.findIndex((n) => n.meal === s.meal && n.day === s.day + 1) : -1));
+  const make = (r, at) => ({ r, at, day: free[at[0]].day, last: free[at.at(-1)].day, portions: at.reduce((t, k) => t + free[k].portions, 0) });
+  const put = (g) => { state.add(g); for (const k of g.at) { group[k] = g; state.eat(free[k].day, free[k].portions * g.r.protein); } };
+  const take = (g) => { state.remove(g); for (const k of g.at) { group[k] = null; state.eat(free[k].day, -free[k].portions * g.r.protein); } };
+  // Give the slots in at one recipe. Slots that shared a batch with them keep their dish.
+  const apply = (r, at) => {
+    const old = [...new Set(at.map((k) => group[k]).filter(Boolean))], fresh = [];
+    old.forEach(take);
+    for (const g of old) { const rest = g.at.filter((k) => !at.includes(k)); if (rest.length) fresh.push(make(g.r, rest)); }
+    fresh.push(make(r, at));
+    fresh.forEach(put);
+    return () => { fresh.forEach(take); old.forEach(put); };
+  };
+  const pool = Object.fromEntries(Object.entries(options).map(([m, rs]) => [m, rs.map((r) => light.get(r.id))]));
+  const lasts = Object.fromEntries(Object.entries(options).map(([m, rs]) => [m, rs.filter((r) => r.keeps >= 2).map((r) => light.get(r.id))]));
+  const allowed = Object.fromEntries(Object.entries(pool).map(([m, rs]) => [m, new Set(rs)]));
+  const allowedTwo = Object.fromEntries(Object.entries(lasts).map(([m, rs]) => [m, new Set(rs)]));
+
+  free.forEach((s, k) => put(make(pool[s.meal][Math.floor(rand() * pool[s.meal].length)], [k])));
+  let best = state.result().points, now = state.result(OVER_START).points, kept = [...group];
+  const steps = Math.round(effort * Math.min(260000, 30000 + 9000 * free.length)), hot = 6000, cold = 15;
+  for (let i = 0; i < steps; i++) {
+    const t = i / steps, heat = hot * (cold / hot) ** t, over = OVER_START * (OVER / OVER_START) ** t, k = Math.floor(rand() * free.length), meal = free[k].meal;
+    const two = next[k] >= 0 && rand() < 0.65, from = two ? lasts : pool;
+    if (!from[meal].length) continue;
+    let r = from[meal][Math.floor(rand() * from[meal].length)];
+    if (rand() < 0.3) { // try a dish already in the plan, to finish its packs
+      const g = group[Math.floor(rand() * free.length)].r;
+      if ((two ? allowedTwo : allowed)[meal].has(g)) r = g;
+    }
+    let undo;
+    if (rand() < 0.08) { // swap one dish for another everywhere it is eaten
+      const undos = [], same = [...new Set(group)].filter((g) => g.r === group[k].r);
+      for (const g of same) {
+        const m = free[g.at[0]].meal;
+        if ((g.at.length > 1 ? allowedTwo : allowed)[m].has(r)) undos.push(apply(r, g.at));
+      }
+      undo = () => undos.reverse().forEach((u) => u());
+    } else undo = apply(r, two ? [k, next[k]] : [k]);
+    if (i % 500 === 0) { undo(); now = state.result(over).points; continue; } // the weight on budget has moved on
+    const p = state.result(over).points;
+    if (p <= now || rand() < Math.exp((now - p) / heat)) {
+      now = p;
+      const final = state.result().points;
+      if (final < best - 0.01) { best = final; kept = [...group]; }
+    } else undo();
+  }
+
+  // Back to the best plan seen, then polish it.
+  [...new Set(group)].forEach(take);
+  [...new Set(kept)].forEach(put);
+  for (let pass = 0, helped = true; pass < 6 && helped; pass++) {
+    helped = false;
+    for (let k = 0; k < free.length; k++) for (const at of next[k] >= 0 ? [[k, next[k]], [k]] : [[k]]) {
+      let pick = null;
+      for (const r of (at.length > 1 ? lasts : pool)[free[k].meal]) {
+        const undo = apply(r, at), p = state.result().points;
+        if (p < best - 0.01) { best = p; pick = r; }
+        undo();
+      }
+      if (pick) { apply(pick, at); helped = true; }
+    }
+  }
+  free.forEach((s, k) => { s.recipeId = group[k].r.id; s.cooked = free[group[k].at[0]].id; });
+  return slots;
+}

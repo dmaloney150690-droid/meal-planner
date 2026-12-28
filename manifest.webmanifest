@@ -1,0 +1,17 @@
+{
+  "name": "Meal planner",
+  "short_name": "Meals",
+  "description": "Plans meals to a protein target and a budget, using what you have first.",
+  "lang": "en-GB",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e6edef",
+  "theme_color": "#17463c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,15 @@
+# Everything stays private unless it is named here. This repository is public:
+# never add Books/ or private/.
+/*
+!/.gitignore
+!/README.md
+!/index.html
+!/styles.css
+!/manifest.webmanifest
+!/sw.js
+!/src/
+!/icons/
+!/data/
+/data/*
+!/data/items.json
+!/data/recipes.json

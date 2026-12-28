@@ -1,0 +1,45 @@
+import { addItem, usable, usePantry } from "./pantry.js";
+import { addDays, planNeeds } from "./plan.js";
+import { itemKey, round, toBase } from "./units.js";
+
+// Puts bought packs in the pantry. The dates are typical fridge lives, marked so
+// the screen can ask for the date on the packet. What the plan needs later than
+// that goes in as frozen.
+export function bought(rows, pantry, items, date) {
+  const info = new Map(items.map((i) => [i.item, i]));
+  let out = pantry;
+  for (const b of rows.filter((b) => b.packs)) {
+    const qty = b.packs * b.pack, frozen = Math.min(qty, b.freeze ?? 0), life = info.get(b.item)?.life;
+    if (qty - frozen > 0) out = addItem(out, { item: b.item, qty: qty - frozen, unit: b.unit, ...(life != null && { useBy: addDays(date, life), typical: true }) });
+    if (frozen > 0) out = addItem(out, { item: b.item, qty: frozen, unit: b.unit, frozen: true });
+  }
+  return out;
+}
+
+// Marks a batch as cooked, takes its ingredients out, and stores any extra
+// portions. missing lists what the pantry did not hold enough of.
+export function cooked(plan, id, recipes, pantry, { today, extra = 0, freeze = false }) {
+  const slot = plan.find((s) => s.id === id), recipe = recipes.find((r) => r.id === slot.recipeId);
+  const missing = [];
+  let left = pantry;
+  if (slot.leftover) {
+    const b = left.find((x) => x.cooked === slot.recipeId && x.qty >= slot.portions);
+    if (b) left = left.flatMap((x) => (x !== b ? [x] : x.qty > slot.portions ? [{ ...x, qty: round(x.qty - slot.portions) }] : []));
+    return { plan: plan.map((s) => (s === slot ? { ...s, done: true } : s)), pantry: left, missing };
+  }
+  const batch = plan.filter((s) => s.cooked === slot.cooked && s.recipeId && !s.leftover && !s.done);
+  const portions = batch.reduce((t, s) => t + s.portions, 0);
+  // Cooking extra uses more: scale the batch up to what was really made.
+  const needs = planNeeds(batch.map((s) => ({ ...s, portions: (s.portions * (portions + extra)) / portions })), recipes);
+  const sums = new Map();
+  for (const n of needs.filter((n) => !n.vagueUnit)) { const b = toBase(n), k = b.item; sums.set(k, { ...b, qty: round((sums.get(k)?.qty ?? 0) + b.qty) }); }
+  for (const n of sums.values()) {
+    const mine = left.filter((b) => !b.cooked && itemKey(b.item) === n.item && usable(b, today));
+    if (mine.some((b) => b.plenty)) continue;
+    const held = round(mine.reduce((t, b) => t + toBase(b).qty, 0)), take = Math.min(held, n.qty);
+    if (take < n.qty - 0.01) missing.push({ item: n.item, qty: round(n.qty - take), unit: n.unit });
+    if (take > 0) left = usePantry(left, { ...n, qty: take }, today);
+  }
+  if (extra > 0) left = addItem(left, { item: recipe.title, qty: extra, unit: "each", cooked: recipe.id, ...(freeze ? { frozen: true } : { useBy: addDays(today, recipe.keeps - 1) }) });
+  return { plan: plan.map((s) => (batch.includes(s) ? { ...s, done: true } : s)), pantry: left, missing };
+}

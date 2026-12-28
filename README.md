@@ -1,0 +1,14 @@
+# Meal planner
+
+Plans meals to a protein target and a budget, using what is already in the house first. It is a static web app with no accounts and no server. Everything you enter stays on your own device.
+
+Prices, use-by dates and allergen tags are estimates. Check the packet.
+
+## Recipe sources and licences
+
+Every recipe shows its source, credit and licence in the app. They were adapted: ingredients matched to shop items, protein worked out where the source gave none.
+
+- NHS recipes: contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+- Wikibooks Cookbook recipes: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The adapted versions in `data/recipes.json` are under the same licence.
+- based.cooking recipes: released under the Unlicense.
+- Protein values: UK Composition of Foods Integrated Dataset (CoFID), Open Government Licence v3.0.

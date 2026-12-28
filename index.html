@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17463c">
+<title>Meal planner</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<nav aria-label="Sections">
+  <button data-go="setup">Setup</button>
+  <button data-go="plan">Plan</button>
+  <button data-go="list">List</button>
+  <button data-go="till">Till</button>
+</nav>
+<main id="view" tabindex="-1"></main>
+<p id="toast" role="status"></p>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
