@@ -15,4 +15,6 @@ Every recipe shows its source, credit and licence in the app. They were adapted:
 - Everyday meals whose id starts with `meal-`: written for this app and released under CC0 1.0. They have not been kitchen-tested yet.
 - Quick meals whose id starts with `quick-`, slow cooker meals whose id starts with `slow-`, packed lunches whose id starts with `packed-`, meals whose id starts with `gym-` or `home-` and breakfasts whose id starts with `breakfast-`: written for this app and released under CC0 1.0. They have not been kitchen-tested yet.
 - Snacks whose id starts with `snack-`: written for this app and released under CC0 1.0. Protein in bought snacks comes from the page linked on each one, and figures marked as estimates should be checked against the pack. Prices are estimates.
+- Typeface: [Inter](https://github.com/rsms/inter), SIL Open Font License 1.1, trimmed to the characters used here. The licence is in `fonts/`.
+- Icons: [Lucide](https://github.com/lucide-icons/lucide), ISC licence, in `icons/`.
 - Protein, calorie and fibre values: UK Composition of Foods Integrated Dataset (CoFID), Open Government Licence v3.0.
