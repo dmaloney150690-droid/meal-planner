@@ -15,3 +15,14 @@ export function amount(qty, unit, one) {
   if (unit === "ml" && n >= 1000) return `${Math.round(n / 10) / 100} litres`;
   return `${n}${unit}`;
 }
+
+// Calories and fibre a portion, added up from the ingredients for recipes that came without them,
+// such as book recipes added before the app counted calories. Printed calories are kept.
+export function withNutrition(recipes, items) {
+  const byName = new Map(items.map((i) => [i.item, i]));
+  return recipes.map((r) => {
+    if (r.kcal && r.fibre !== undefined) return r;
+    const of = (k) => r.needs.reduce((t, n) => t + (n.qty ?? 0) * (byName.get(n.item)?.[k] ?? 0), 0) / r.servings;
+    return { ...r, ...(!r.kcal && { kcal: Math.round(of("kcal")), kcalEstimated: true }), fibre: Math.round(of("fibre") * 10) / 10 };
+  });
+}

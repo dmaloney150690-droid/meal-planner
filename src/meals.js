@@ -49,7 +49,9 @@ export function placeMeal(plan, recipe, { date, meal, portions }) {
   // Other days eating from the batch that was cooked here need a new cooking day.
   const orphans = rest.filter((s) => s.cooked === id).sort((a, b) => a.date.localeCompare(b.date));
   if (orphans.length) rest = rest.map((s) => (orphans.includes(s) ? { ...s, cooked: orphans[0].id } : s));
-  const before = rest.find((s) => s.id === `${addDays(date, -1)}-${meal}` && s.recipeId === recipe.id && !s.leftover && !s.done);
+  // So does a lunch made from the leftovers of the night before.
+  const from = [meal, ...(recipe.then && meal === "lunch" ? ["dinner"] : [])].map((m) => `${addDays(date, -1)}-${m}`);
+  const before = rest.find((s) => from.includes(s.id) && s.recipeId === recipe.id && !s.leftover && !s.done);
   // Counted in days from the cooking, as that is how long the food keeps.
   const joins = before && date < addDays(rest.find((s) => s.id === before.cooked).date, recipe.keeps);
   const slot = { id, date, meal, recipeId: recipe.id, cooked: joins ? before.cooked : id, portions: old?.portions ?? portions, locked: true };

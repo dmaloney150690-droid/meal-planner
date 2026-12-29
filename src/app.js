@@ -1,8 +1,8 @@
 import { addItem } from "./pantry.js";
 import { bought, cooked, cookedBatch } from "./kitchen.js";
-import { amount, estimatesFor, resolveItem } from "./catalog.js";
+import { amount, estimatesFor, resolveItem, withNutrition } from "./catalog.js";
 import { priceFor, setUserPrice } from "./prices.js";
-import { MEALS, addDays, eligible, batchNeeds, buildPlan, freezerMeals, handsOn, isSafe, lacks, planNeeds, planToMeetProtein, prepPair, rankDishes, shopDay, staleReasons, summarise, swapMeal, useUps } from "./plan.js";
+import { MEALS, addDays, eligible, batchNeeds, buildPlan, freezerMeals, handsOn, isSafe, lacks, menuFor, planNeeds, planToMeetProtein, prepPair, rankDishes, shopDay, staleReasons, summarise, swapMeal, useUps } from "./plan.js";
 import { shoppingList, totalSpend } from "./shopping.js";
 import { addShop, weeklySpend } from "./spend.js";
 import { itemKey } from "./units.js";
@@ -15,19 +15,19 @@ import { kindOf, tile } from "./icons.js";
 const SHOPS = { tesco: "Tesco", asda: "Asda", sainsburys: "Sainsbury's", aldi: "Aldi", lidl: "Lidl", morrisons: "Morrisons" };
 const ALLERGENS = ["celery", "gluten", "crustaceans", "egg", "fish", "lupin", "milk", "molluscs", "mustard", "nuts", "peanuts", "sesame", "soya", "sulphites"];
 const KIT = { hob: "Hob", oven: "Oven", airfryer: "Air fryer", microwave: "Microwave", slowcooker: "Slow cooker", blender: "Blender" };
-const CHANGED = { days: "days", start: "start date", meals: "meals", allergens: "allergies", dislikes: "dislikes", equipment: "equipment", maxMinutes: "cooking time", batch: "batch cooking", freezer: "freezer space", batches: "freezer batches", snacks: "kind of snacks", simple: "the Keep it simple setting", shop: "supermarket", freezerMeals: "freezer meals to eat" };
+const CHANGED = { days: "days", start: "start date", meals: "meals", allergens: "allergies", dislikes: "dislikes", equipment: "equipment", maxMinutes: "cooking time", batch: "batch cooking", freezer: "freezer space", batches: "freezer batches", snacks: "kind of snacks", simple: "the Keep it simple setting", work: "your work days", calories: "the calorie limit", shop: "supermarket", freezerMeals: "freezer meals to eat" };
 const KEY = "meal-planner", OWN = "meal-planner-own-recipes";
 
 const [open, catalog] = await Promise.all(["data/recipes.json", "data/items.json"].map((f) => fetch(f).then((r) => r.json())));
 const items = catalog.items;
 const stored = (key) => { try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; } };
-let own = stored(OWN) ?? [];
+let own = withNutrition(stored(OWN) ?? [], items);
 let recipes = [...open, ...own];
 const today = () => new Date().toLocaleDateString("en-CA");
 
 const fresh = () => ({
   view: "setup",
-  inputs: { shop: "tesco", days: 5, start: today(), budget: 3000, protein: 100, batch: true, freezer: 20, batches: [], freezerMeals: null, snacks: "quick", simple: true, maxMinutes: 45, meals: { breakfast: 0, lunch: 1, dinner: 1, snack: 0 }, allergens: [], dislikes: [], equipment: ["hob", "oven", "microwave"] },
+  inputs: { shop: "tesco", days: 5, start: today(), budget: 3000, protein: 100, calories: 2400, batch: true, freezer: 20, batches: [], freezerMeals: null, snacks: "quick", simple: true, work: true, maxMinutes: 45, meals: { breakfast: 0, lunch: 1, dinner: 1, snack: 0 }, allergens: [], dislikes: [], equipment: ["hob", "oven", "microwave"] },
   pantry: [], userPrices: [], plan: [], planned: null, ratings: {}, ticked: [], shops: [], startingWeekly: null,
   seed: 1, spent: 0, bought: null, closeGap: null, undo: null, sent: null, backedUp: null, batchSize: 10,
 });
@@ -36,9 +36,9 @@ function load(saved) {
   // Slow cooker meals arrived with Keep it simple. Turn the slow cooker on once; it can be unticked.
   if (saved.inputs && saved.inputs.simple === undefined && !s.inputs.equipment.includes("slowcooker")) s.inputs.equipment = [...s.inputs.equipment, "slowcooker"];
   s.pantry = s.pantry.map((b) => ({ ...b, item: itemKey(b.item) }));
-  if (s.planned) s.planned = { snacks: "quick", simple: false, ...s.planned };
+  if (s.planned) s.planned = { snacks: "quick", simple: false, work: false, calories: null, ...s.planned };
   // Ratings for open recipes that have been taken out of the app mean nothing now.
-  s.ratings = Object.fromEntries(Object.entries(s.ratings).filter(([id]) => !/^(nhs|wikibooks|based|own|meal|quick|slow|snack|breakfast)-/.test(id) || open.some((r) => r.id === id)));
+  s.ratings = Object.fromEntries(Object.entries(s.ratings).filter(([id]) => !/^(nhs|wikibooks|based|own|meal|quick|slow|packed|gym|home|snack|breakfast)-/.test(id) || open.some((r) => r.id === id)));
   s.plan = s.plan.map((x) => ({ cooked: x.id, ...x, recipeId: recipes.some((r) => r.id === x.recipeId) ? x.recipeId : null }));
   s.inputs.batches = s.inputs.batches.filter((b) => recipes.some((r) => r.id === b.recipeId));
   if (addDays(s.inputs.start, s.inputs.days - 1) < today()) s.inputs.start = today(); // last plan is over
@@ -120,6 +120,7 @@ function think(job, inputs, more) {
 }
 
 const estimated = (r) => (r.proteinEstimated ? " (estimated)" : "");
+const energy = (r, n = 1) => (r.kcal ? `${r.kcalEstimated ? "About " : ""}${Math.round(r.kcal * n).toLocaleString("en-GB")} calories${r.fibre >= 0.5 ? `, ${Math.round(r.fibre * n)}g fibre` : ""}` : "");
 const grams = (g, about) => `<span class="ticket grams"><strong>${Math.round(g)}g</strong><span class="small">${about ? "protein, est." : "protein"}</span></span>`;
 const meter = (part, whole, bad = false) => `<span class="meter ${bad ? "bad" : ""}" aria-hidden="true"><i style="width:${Math.min(100, whole ? (part / whole) * 100 : 100).toFixed(0)}%"></i></span>`;
 const credit = (r) => (r.source.book ? `From your copy of ${esc(r.source.book)}${r.source.page ? `, page ${esc(r.source.page)}` : ""}` : `${r.source.url ? `<a href="${esc(r.source.url)}" target="_blank" rel="noopener">${r.ready ? "Where the figure is from" : "Original recipe"}</a>. ` : ""}${esc(r.source.credit)}. Licence: ${esc(r.source.licence)}`);
@@ -153,9 +154,12 @@ const views = {
       <label>First day<input type="date" data-in="start" value="${n.start}" required></label>
       <label>Budget (£)<input inputmode="decimal" data-in="budget" value="${(n.budget / 100).toFixed(2)}"></label>
       <label>Protein per day (g)<input inputmode="numeric" data-in="protein" value="${n.protein}"></label>
+      <label class="full">Most calories a day<input inputmode="numeric" data-in="calories" value="${n.calories ?? ""}" placeholder="No limit"></label>
     </div>
     <div class="chips simple"><label><input type="checkbox" data-in="simple" ${n.simple ? "checked" : ""}>Keep it simple</label></div>
     <p class="soft small">${n.simple ? "Meals need 25 minutes or less at the cooker, weekday breakfasts are eggs or skyr, and the plan eats from your freezer every day it can." : "Any recipe can turn up on any day, including cooked breakfasts and longer dinners."}</p>
+    <div class="chips simple"><label><input type="checkbox" data-in="work" ${n.work ? "checked" : ""}>I'm at work Monday to Friday</label></div>
+    <p class="soft small">${n.work ? `Weekday lunches are never cooked on the day. They're ${n.batch ? "left over from the night before, " : ""}out of the freezer, or a packed lunch that takes 15 minutes or less.` : "Lunch can be cooked on any day."}</p>
     <h2>Days and portions</h2>
     ${stepper("Days", "days", n.days, 1, 14)}
     ${MEALS.map((m) => stepper(`${cap(m)} portions a day`, m, n.meals[m], 0, 6)).join("")}
@@ -201,14 +205,15 @@ const views = {
   plan() {
     if (!state.plan.length) return batchCards() + empty("No plan yet", "Set your days, budget and protein, then plan your meals.");
     const { sum, stale, bulk, ups } = current(), { inputs } = state;
-    const worst = sum.days.filter((d) => d.gap > 0);
+    const worst = sum.days.filter((d) => d.gap > 0), tight = inputs.calories && worst.some((d) => d.kcal > inputs.calories * 0.85);
     return `<h1>Your plan</h1>${staleNote(stale)}${totals(sum)}
     ${sum.days.length > 1 ? `<div class="strip">${sum.days.map((d) => `<button data-day="${d.date}" class="${d.gap ? "short" : ""} ${d.date === today() ? "now" : ""}" aria-label="Go to ${day(d.date)}, ${Math.round(d.protein)}g protein"><span>${day(d.date, { weekday: "short" })}</span><strong>${Math.round(d.protein)}g</strong></button>`).join("")}</div>` : ""}
     ${sum.overBudget ? `<div class="warn"><p><strong>${pounds(sum.overBudget)} over budget.</strong> ${bulk ? "Your freezer batch is part of this. Make fewer portions, eat more of them in this plan, or raise the budget." : "This is the closest plan I found. Raise the budget, plan fewer meals, or add what you already have in setup."}</p></div>` : ""}
-    ${worst.length ? `<div class="warn"><p><strong>Protein target missed on ${worst.length} of ${sum.days.length} days.</strong> The biggest gap is ${Math.round(Math.max(...worst.map((d) => d.gap)))}g. ${checking ? "Working out what it would cost to close it." : state.closeGap?.key !== gapKey(sum) ? "Replan to see what it would cost to close it." : state.closeGap.cost ? `The cheapest plan I found that meets it costs about ${pounds(state.closeGap.cost)}, which is ${pounds(Math.max(0, state.closeGap.cost - inputs.budget))} over your budget.` : "Money alone won't fix it: add a portion or another meal, or allow more time or foods."}${!checking && inputs.simple && state.closeGap && !state.closeGap.cost ? " Turning off Keep it simple gives more choice too." : ""}</p></div>` : ""}
+    ${worst.length ? `<div class="warn"><p><strong>Protein target missed on ${worst.length} of ${sum.days.length} days.</strong> The biggest gap is ${Math.round(Math.max(...worst.map((d) => d.gap)))}g. ${checking ? "Working out what it would cost to close it." : state.closeGap?.key !== gapKey(sum) ? "Replan to see what it would cost to close it." : state.closeGap.cost ? `The cheapest plan I found that meets it costs about ${pounds(state.closeGap.cost)}, which is ${pounds(Math.max(0, state.closeGap.cost - inputs.budget))} over your budget.` : tight ? "Your calorie limit is what's stopping it: raise the limit or lower the protein target." : "Money alone won't fix it: add a portion or another meal, or allow more time or foods."}${!checking && inputs.simple && state.closeGap && !state.closeGap.cost && !tight ? " Turning off Keep it simple gives more choice too." : ""}</p></div>` : ""}
+    ${sum.days.some((d) => d.extra) ? `<div class="warn"><p><strong>Over ${inputs.calories.toLocaleString("en-GB")} calories on ${sum.days.filter((d) => d.extra).length} of ${sum.days.length} days.</strong> The most is ${Math.max(...sum.days.map((d) => d.extra)).toLocaleString("en-GB")} too many. ${stale.length ? "Replan to bring it down." : "Swap a bigger meal, unlock one, or lower the portions."}</p></div>` : ""}
     ${sum.unfilled ? `<div class="warn"><p><strong>${sum.unfilled} ${sum.unfilled === 1 ? "meal has" : "meals have"} no recipe${stale.length ? "" : " that fits"}.</strong> ${stale.length ? "Replan to fill the gaps." : "Allow more time, equipment or foods, or turn that meal off."}</p></div>` : ""}
     ${batchCards(bulk, ups)}
-    ${sum.days.map((d) => `<section class="day" id="day-${d.date}"><header><h2>${day(d.date)}</h2><span class="${d.gap ? "over" : ""}">${Math.round(d.protein)}g of ${inputs.protein}g</span>${meter(d.protein, inputs.protein, d.gap > 0)}</header>
+    ${sum.days.map((d) => `<section class="day" id="day-${d.date}"><header><h2>${day(d.date)}</h2><span class="${d.gap ? "over" : ""}">${Math.round(d.protein)}g of ${inputs.protein}g</span>${meter(d.protein, inputs.protein, d.gap > 0)}<p class="small ${d.extra ? "over" : "soft"}">${d.kcal.toLocaleString("en-GB")}${inputs.calories ? ` of ${inputs.calories.toLocaleString("en-GB")}` : ""} calories, ${d.fibre}g fibre</p></header>
       ${state.plan.filter((s) => s.date === d.date).map((s) => mealCard(s, ups)).join("")}</section>`).join("")}
     <button class="btn wide" data-act="replan">Replan, keep locked meals</button>`;
   },
@@ -268,8 +273,8 @@ function estimate() {
 const gapKey = (sum) => [sum.pence, state.spent, state.inputs.budget, state.inputs.protein, ...sum.days.map((d) => d.protein)].join();
 
 function totals(sum) {
-  const planned = sum.days.length > 0, avg = sum.days.reduce((t, d) => t + d.protein, 0) / sum.days.length;
-  return `<dl class="totals"><div><dt>Estimated cost</dt><dd class="${sum.overBudget ? "over" : ""}">${sum.complete ? "" : "<small>at least</small> "}${pounds(sum.pence)} <small>of ${pounds(state.inputs.budget)}</small></dd><dd>${meter(sum.pence, state.inputs.budget, sum.overBudget > 0)}</dd>${state.spent ? `<dd class="small soft">${pounds(state.spent)} already bought</dd>` : ""}</div>${planned ? `<div><dt>Average protein</dt><dd>${Math.round(avg)}g <small>of ${state.inputs.protein}g a day</small></dd><dd>${meter(avg, state.inputs.protein, avg < state.inputs.protein - 0.5)}</dd></div>` : ""}</dl>`;
+  const planned = sum.days.length > 0, avg = sum.days.reduce((t, d) => t + d.protein, 0) / sum.days.length, mean = (k) => Math.round(sum.days.reduce((t, d) => t + d[k], 0) / sum.days.length);
+  return `<dl class="totals"><div><dt>Estimated cost</dt><dd class="${sum.overBudget ? "over" : ""}">${sum.complete ? "" : "<small>at least</small> "}${pounds(sum.pence)} <small>of ${pounds(state.inputs.budget)}</small></dd><dd>${meter(sum.pence, state.inputs.budget, sum.overBudget > 0)}</dd>${state.spent ? `<dd class="small soft">${pounds(state.spent)} already bought</dd>` : ""}</div>${planned ? `<div><dt>Average protein</dt><dd>${Math.round(avg)}g <small>of ${state.inputs.protein}g a day</small></dd><dd>${meter(avg, state.inputs.protein, avg < state.inputs.protein - 0.5)}</dd></div><div class="full"><dt>Average calories</dt><dd>${mean("kcal").toLocaleString("en-GB")} <small>${state.inputs.calories ? `of ${state.inputs.calories.toLocaleString("en-GB")} at most a day, ` : "a day, "}with ${mean("fibre")}g of fibre</small></dd></div>` : ""}</dl>`;
 }
 
 // Pack ends to put in this dish, so nothing is left to go off.
@@ -280,7 +285,7 @@ const recipeBody = (r, portions = 0) => `<div class="acts"><button class="btn" d
 // A main with nothing to fill you up, or no vegetables, says so.
 const sideNote = (r) => { const no = lacks(r, catalogue); return no ? `<p class="small soft">${no === "carbs" ? "No carbs in this one. Add rice, potatoes or bread." : "No veg in this one. Add some on the side."}</p>` : ""; };
 const hours = (m) => (m < 120 ? `${m} minutes` : `${Math.round(m / 60)} hours`);
-const timeOf = (r) => (r.handsOn ? `${r.handsOn} minutes hands-on, then up to ${hours(r.minutes - r.handsOn)} on its own` : r.ready && !r.minutes ? "ready to eat" : r.minutes === null ? "time not given" : `${r.minutesApprox ? "about " : ""}${r.minutes} minutes`);
+const timeOf = (r) => (r.handsOn ? `${r.handsOn} minutes hands-on, then up to ${hours(r.minutes - r.handsOn)} on its own` : r.ready && !r.minutes ? "ready to eat" : r.minutes === null ? "time not given" : `${r.minutesApprox ? "about " : ""}${r.minutes} ${r.minutes === 1 ? "minute" : "minutes"}`);
 
 // Meals that suit the user's foods and shop. Time and equipment are only shown.
 let suited = { key: "" };
@@ -302,23 +307,24 @@ function mealResults() {
   const none = browse.only === "favourites" && !browse.find && !browse.meal && !Object.keys(state.ratings).some((id) => isFavourite(state.ratings, id) && recipe(id)) ? "No favourites yet. Tap the star on any meal to keep it here." : !all.length && findMeals(recipes, state.ratings, browse).length ? "Meals match, but your allergies, dislikes or shop leave them out. Change those in setup to see them." : "No meals match. Try another word or filter.";
   const { days, meals } = openings(), away = browse.only === "favourites" ? missingFavourites(recipes, state.ratings) : 0;
   return `<p class="soft small" role="status">${all.length} ${all.length === 1 ? "meal" : "meals"}${all.length > 1 ? ", most protein first" : ""}</p>
-    ${shown.map((r) => `<article class="meal"><div class="head">${tile(r)}<div><p class="soft small">${cap(timeOf(r))}, about ${pounds(portionCost(r, priceOf))} a portion</p><h3>${esc(r.title)}</h3></div>${grams(r.protein, r.proteinEstimated)}</div>
+    ${shown.map((r) => `<article class="meal"><div class="head">${tile(r)}<div><p class="soft small">${cap(timeOf(r))}, about ${pounds(portionCost(r, priceOf))} a portion</p><h3>${esc(r.title)}</h3><p class="soft small">${energy(r)}</p></div>${grams(r.protein, r.proteinEstimated)}</div>
       ${browse.adding === r.id ? `<form data-form="place" data-id="${esc(r.id)}" class="grid cook"><label>Day<select name="date">${days.map((d) => `<option value="${d}">${day(d, { weekday: "short", day: "numeric", month: "short" })}</option>`).join("")}</select></label><label>Meal<select name="meal">${meals.map((m) => `<option value="${m}" ${m === (meals.find((x) => r.meals.includes(x)) ?? meals[0]) ? "selected" : ""}>${cap(m)}</option>`).join("")}</select></label><button class="btn main">Add</button><button class="btn" type="button" data-adding="${esc(r.id)}">Cancel</button></form>` : `<div class="acts"><button class="btn" data-adding="${esc(r.id)}">Add to plan</button></div>`}
       ${sideNote(r)}${star(r)}<details data-id="meal-${esc(r.id)}"><summary>${r.ready ? "Details" : "Recipe"}</summary>${recipeBody(r)}</details></article>`).join("") || (away && !browse.find && !browse.meal && !Object.keys(state.ratings).some((id) => isFavourite(state.ratings, id) && recipe(id)) ? "" : `<p>${none}</p>`)}
     ${away ? `<p class="soft small">${away} ${away === 1 ? "favourite is" : "favourites are"} from recipes that aren't on this device. Add your book recipes in setup to see ${away === 1 ? "it" : "them"}.</p>` : ""}
     ${all.length > shown.length ? '<button class="btn wide" data-act="more">Show more</button>' : ""}`;
 }
 
+const plain = (t) => esc(t[0].toLowerCase() + t.slice(1));
 function mealCard(s, ups) {
   const r = recipe(s.recipeId);
   if (!r) return `<article class="meal"><h3>${cap(s.meal)}: no recipe</h3></article>`;
   const batch = state.plan.filter((x) => x.recipeId && !x.leftover && x.cooked === s.cooked), first = s.leftover || s.cooked === s.id;
-  const time = timeOf(r);
+  const time = timeOf(r), work = menuFor(state.inputs, s.meal, s.date) === "packed lunch", made = day(state.plan.find((x) => x.id === s.cooked)?.date ?? s.date, { weekday: "long" });
   const ready = !s.leftover || state.pantry.some((b) => b.cooked === r.id && b.qty >= s.portions);
-  const note = s.leftover && !ready ? "Eat this from your freezer batch, once you've cooked it" : s.frozen ? "From your freezer. Defrost it in the fridge overnight, eat within 24 hours and reheat until steaming hot" : s.leftover ? "Already cooked, from your pantry" : !first ? `Cooked on ${day(state.plan.find((x) => x.id === s.cooked)?.date ?? s.date, { weekday: "long" })}, just reheat` : batch.length > 1 ? `Cook ${batch.reduce((t, x) => t + x.portions, 0)} portions, for ${batch.length} meals. ${time[0].toUpperCase()}${time.slice(1)}` : time[0].toUpperCase() + time.slice(1);
-  return `<article class="meal ${s.locked ? "locked" : ""} ${s.done ? "eaten" : ""} ${s.frozen ? "cold" : ""}"><div class="head">${tile(r)}<div><p class="soft small">${cap(s.meal)}${s.portions > 1 ? `, ${s.portions} portions` : ""}</p><h3>${esc(r.title)}</h3></div>${grams(r.protein * s.portions, r.proteinEstimated)}</div>
-    <p class="small">${note}.</p>${first && !s.leftover && !s.done ? useUpNote(ups, s.id) : ""}${sideNote(r)}
-    ${s.done ? `<p class="small"><strong>${r.ready ? "Eaten" : "Cooked"}</strong></p>` : `<div class="acts">${first && ready ? `<button class="btn main" data-cook="${s.id}" aria-expanded="${cooking === s.id}">${s.leftover || r.ready ? "Eaten" : "Cooked"}</button>` : ""}<button class="btn" data-lock="${s.id}" aria-pressed="${s.locked}">${s.locked ? "Locked" : "Lock"}</button><button class="btn" data-swap="${s.id}" ${s.locked ? "disabled" : ""}>Swap</button></div>`}
+  const note = s.leftover && !ready ? "Eat this from your freezer batch, once you've cooked it" : s.frozen ? "From your freezer. Defrost it in the fridge overnight, eat within 24 hours and reheat until steaming hot" : s.leftover ? "Already cooked, from your pantry" : !first ? r.then ? `Made from the ${plain(r.title)} you cooked on ${made}. ${r.then.note}` : r.packed ? `Made on ${made}, keep it in the fridge` : work ? `Cooked on ${made}. Take it to work and reheat it until steaming hot` : `Cooked on ${made}, just reheat` : work && !r.packed ? `You're at work, so cook this the night before. ${cap(time)}` : r.packed ? `Make ${batch.length > 1 ? `${batch.reduce((t, x) => t + x.portions, 0)} portions, for ${batch.length} days, ` : "it "}that morning or the night before. ${cap(time)}` : batch.length > 1 ? `Cook ${batch.reduce((t, x) => t + x.portions, 0)} portions, for ${batch.length} meals. ${time[0].toUpperCase()}${time.slice(1)}` : time[0].toUpperCase() + time.slice(1);
+  return `<article class="meal ${s.locked ? "locked" : ""} ${s.done ? "eaten" : ""} ${s.frozen ? "cold" : ""}"><div class="head">${tile(r)}<div><p class="soft small">${cap(s.meal)}${s.portions > 1 ? `, ${s.portions} portions` : ""}</p><h3>${esc(first || !r.then ? r.title : r.then.title)}</h3><p class="soft small">${energy(r, s.portions)}</p></div>${grams(r.protein * s.portions, r.proteinEstimated)}</div>
+    <p class="small">${note}.${first && !s.leftover && !s.done && r.ahead ? ` ${r.ahead}.` : ""}${first && r.then && batch.length > 1 ? ` The rest becomes a ${plain(r.then.title)}.` : ""}</p>${first && !s.leftover && !s.done ? useUpNote(ups, s.id) : ""}${sideNote(r)}
+    ${s.done ? `<p class="small"><strong>${r.ready ? "Eaten" : r.packed ? "Made" : "Cooked"}</strong></p>` : `<div class="acts">${first && ready ? `<button class="btn main" data-cook="${s.id}" aria-expanded="${cooking === s.id}">${s.leftover || r.ready ? "Eaten" : r.packed ? "Made" : "Cooked"}</button>` : ""}<button class="btn" data-lock="${s.id}" aria-pressed="${s.locked}">${s.locked ? "Locked" : "Lock"}</button><button class="btn" data-swap="${s.id}" ${s.locked ? "disabled" : ""}>Swap</button></div>`}
     ${cooking === s.id ? `<form data-form="cook" data-id="${s.id}" class="grid cook"><label>Extra portions you made<input name="extra" inputmode="numeric" value="0"></label><label class="tick"><input type="checkbox" name="freeze"> Extras are going in the freezer</label><button class="btn main">Update pantry</button><button class="btn" type="button" data-cook="${s.id}">Cancel</button></form>` : ""}
     ${star(r)}<details data-id="${s.id}"><summary>${r.ready ? "Details" : "Recipe"}</summary>${recipeBody(r, s.leftover ? 0 : batch.reduce((t, x) => t + x.portions, 0))}</details></article>`;
 }
@@ -441,7 +447,7 @@ async function restore(file) {
     const before = localStorage.getItem(OWN);
     try { localStorage.setItem(OWN, JSON.stringify(b.own)); localStorage.setItem(KEY, JSON.stringify(b.state)); }
     catch { before === null ? localStorage.removeItem(OWN) : localStorage.setItem(OWN, before); throw new Error("Not enough storage on this device, so nothing was changed"); }
-    own = b.own;
+    own = withNutrition(b.own, items);
     recipes = [...open, ...own];
     state = load(b.state);
     render(true);
@@ -541,7 +547,7 @@ async function importOwn(file) {
     const ok = Array.isArray(list) && list.length && list.every((r) => r.id && r.title && r.servings > 0 && r.protein >= 0 && Array.isArray(r.meals) && Array.isArray(r.equipment) && Array.isArray(r.method) && Array.isArray(r.ingredients) && r.needs?.every((n) => known.has(n.item)));
     if (!ok) throw new Error();
     try { localStorage.setItem(OWN, JSON.stringify(list)); } catch { return toast("Not enough storage on this device for those recipes"); }
-    own = list;
+    own = withNutrition(list, items);
     recipes = [...open, ...own];
     state = load(state);
     render();
@@ -660,8 +666,9 @@ document.addEventListener("change", (e) => {
   if (d.in === "startingWeekly") { const p = t.value.trim() ? money(t.value) : null; if (!Number.isNaN(p)) state.startingWeekly = p; }
   else if (d.in === "budget") { const p = money(t.value); if (!Number.isNaN(p)) n.budget = p; }
   else if (d.in === "protein") n.protein = whole(t.value, 0, 400, "Protein") ?? n.protein;
+  else if (d.in === "calories") n.calories = t.value.trim() ? whole(t.value.replace(/,/g, ""), 1000, 6000, "Calories") ?? n.calories : null;
   else if (d.in === "maxMinutes") n.maxMinutes = whole(t.value, 1, 600, "Cooking time") ?? n.maxMinutes;
-  else if (d.in === "batch" || d.in === "simple") n[d.in] = t.checked;
+  else if (d.in === "batch" || d.in === "simple" || d.in === "work") n[d.in] = t.checked;
   else if (d.in === "dislikes") n.dislikes = t.value.split(",").map(itemKey).filter(Boolean);
   else if (d.in === "start") n.start = t.value || n.start;
   else n[d.in] = t.value;

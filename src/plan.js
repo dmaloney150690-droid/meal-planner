@@ -1,5 +1,5 @@
 import { usable } from "./pantry.js";
-import { dayNo, scoreSlots, scorer, search } from "./search.js";
+import { dayNo, isAsked, scoreSlots, scorer, search } from "./search.js";
 import { allocate, freshLeft, goesIn, pantryFor, shoppingList, totalSpend } from "./shopping.js";
 import { itemKey, round } from "./units.js";
 
@@ -9,7 +9,7 @@ import { itemKey, round } from "./units.js";
 // as well if it is from the freezer. inputs.batches are big batches still to cook
 // for the freezer: { id, recipeId, portions }.
 export const MEALS = ["breakfast", "lunch", "dinner", "snack"];
-const PLAN_INPUTS = ["days", "start", "meals", "allergens", "dislikes", "equipment", "maxMinutes", "batch", "freezer", "batches", "freezerMeals", "snacks", "simple"];
+const PLAN_INPUTS = ["days", "start", "meals", "allergens", "dislikes", "equipment", "maxMinutes", "batch", "freezer", "batches", "freezerMeals", "snacks", "simple", "work", "calories"];
 const SHELLFISH = ["crustaceans", "molluscs"];
 // Words people type that cover several allergen tags, or foods with other names.
 const GROUPS = { dairy: ["milk"], eggs: ["egg"], nut: ["nuts", "peanuts"], nuts: ["nuts", "peanuts"], seafood: ["fish", ...SHELLFISH], shellfish: SHELLFISH, wheat: ["gluten"] };
@@ -66,16 +66,19 @@ export function lacks(recipe, byName) {
 // the hands-on part counts. Slow cooker recipes that don't say are taken as 20 minutes.
 export const handsOn = (r) => r.handsOn ?? (r.minutes >= 120 && r.equipment.includes("slowcooker") ? 20 : r.minutes ?? 0);
 // Simple cooking: a whole meal in 25 minutes or less at the cooker, from no more than 8 things that
-// aren't cupboard basics, in 7 steps or fewer. Anything longer belongs in a freezer batch.
+// aren't cupboard basics, in 7 steps or fewer. Meals the user already makes always count. Anything longer belongs in a freezer batch.
 const QUICK = 25;
 const basic = (i) => i.staple || i.aisle.startsWith("Oils");
-export const isEasy = (r, byName) => !!r.ready || (!lacks(r, byName) && handsOn(r) <= QUICK && r.method.length <= 7 && r.needs.filter((n) => byName.has(n.item) && !basic(byName.get(n.item))).length <= 8);
+export const isEasy = (r, byName) => !!r.ready || r.id.startsWith("home-") || (!lacks(r, byName) && handsOn(r) <= QUICK && r.method.length <= 7 && r.needs.filter((n) => byName.has(n.item) && !basic(byName.get(n.item))).length <= 8);
 
 // Which list of recipes a meal is planned from. Kept simple, a breakfast from
 // Monday to Friday is one that takes a few minutes: eggs, or skyr with honey or fruit.
+// At work, lunch on those days can't be cooked: it is a packed lunch, unless it is
+// left over from the day before or comes from the freezer.
 const weekday = (date) => ![0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
-export const menuFor = (inputs, meal, date) => (inputs.simple && meal === "breakfast" && weekday(date) ? "quick breakfast" : meal);
+export const menuFor = (inputs, meal, date) => (!weekday(date) ? meal : inputs.simple && meal === "breakfast" ? "quick breakfast" : inputs.work && meal === "lunch" ? "packed lunch" : meal);
 function menu(name, allowed, inputs, byName) {
+  if (name === "packed lunch") return allowed.filter((r) => r.packed);
   const meal = name === "quick breakfast" ? "breakfast" : name, all = allowed.filter((r) => suits(r, meal, inputs));
   if (!inputs.simple || meal === "snack") return all;
   const easy = all.filter((r) => (name === "quick breakfast" ? r.ready : isEasy(r, byName)));
@@ -110,7 +113,7 @@ export function buildPlan(inputs, recipes, items, extras = {}) {
   const { previous = [], ratings = {}, pantry = [], today, seed = 1, effort } = extras;
   const byId = new Map(recipes.map((r) => [r.id, r])), byName = new Map(items.map((i) => [i.item, i]));
   const allowed = eligible(recipes, inputs, items, ratings);
-  const options = Object.fromEntries([...MEALS, "quick breakfast"].map((m) => [m, menu(m, allowed, inputs, byName)]));
+  const options = Object.fromEntries([...MEALS, "quick breakfast", "packed lunch"].map((m) => [m, menu(m, allowed, inputs, byName)]));
   // Cooked food, in the house or about to be.
   const stock = [...pantry.filter((b) => b.cooked), ...(inputs.batches ?? []).map((b) => ({ cooked: b.recipeId, qty: b.portions, frozen: true }))]
     .filter((b) => byId.has(b.cooked) && safeFor(byId.get(b.cooked), inputs, byName)).map((b) => ({ ...b, left: b.qty }));
@@ -182,7 +185,8 @@ export function swapMeal(plan, id, recipes, inputs, items, extras = {}) {
   const group = plan.filter((s) => s === slot || (s.recipeId && !s.leftover && !slot.leftover && s.cooked === slot.cooked));
   if (group.some((s) => s.locked)) return { plan, changed: false };
   const allowed = eligible(recipes, inputs, items, extras.ratings), byName = new Map(items.map((i) => [i.item, i]));
-  const menus = [...new Set(group.map((s) => menuFor(inputs, s.meal, s.date)))].map((m) => new Set(menu(m, allowed, inputs, byName)));
+  // Only the first meal is made that day. The rest are left over, so they needn't be packed lunches.
+  const menus = [...new Set(group.map((s, i) => (i ? menuFor({ ...inputs, work: false }, s.meal, s.date) : menuFor(inputs, s.meal, s.date))))].map((m) => new Set(menu(m, allowed, inputs, byName)));
   const fits = allowed.filter((r) => menus.every((m) => m.has(r)) && r.keeps >= group.length && r.id !== slot.recipeId);
   if (!fits.length) return { plan, changed: false };
   let tried = [...(slot.tried ?? []), slot.recipeId], fresh = fits.filter((r) => !tried.includes(r.id));
@@ -250,7 +254,8 @@ export function rankDishes(recipes, inputs, items, { ratings, wanted, ...at }) {
   return freezerDishes(recipes, inputs, items, ratings).filter((r) => !(inputs.batches ?? []).some((b) => b.recipeId === r.id)).map((r) => {
     const size = batchSize(r, wanted, { ...at, most: r.handsOn ? r.servings : Infinity, // what fits in the pot
       shop: inputs.shop, items });
-    return { id: r.id, ...size, order: (size.rank + 50) / Math.min(inputs.protein / meals, r.protein) ** 2 };
+    return { id: r.id, ...size, // meals the user asked for, so they come up sooner
+      order: ((size.rank + 50) / Math.min(inputs.protein / meals, r.protein) ** 2) * (isAsked(r) ? 0.6 : 1) };
   }).sort((a, b) => a.order - b.order);
 }
 
@@ -277,11 +282,13 @@ export function prepPair(dishes, recipes, { space, turn = 0 }) {
 }
 
 // spent is what has already been bought for this plan.
-export function summarise(plan, recipes, list, { protein, budget }, spent = 0) {
+export function summarise(plan, recipes, list, { protein, budget, calories }, spent = 0) {
   const byId = new Map(recipes.map((r) => [r.id, r]));
   const days = [...new Set(plan.map((s) => s.date))].map((date) => {
     const got = round(plan.filter((s) => s.date === date && s.recipeId).reduce((t, s) => t + s.portions * byId.get(s.recipeId).protein, 0));
-    return { date, protein: got, gap: protein - got < 0.5 ? 0 : round(protein - got) }; // under half a gram is not a miss
+    const mine = plan.filter((s) => s.date === date && s.recipeId).map((s) => [s.portions, byId.get(s.recipeId)]), sum = (k) => Math.round(mine.reduce((t, [n, r]) => t + n * (r[k] ?? 0), 0));
+    const kcal = sum("kcal");
+    return { date, protein: got, kcal, fibre: sum("fibre"), extra: calories ? Math.max(0, kcal - calories) : 0, gap: protein - got < 0.5 ? 0 : round(protein - got) }; // under half a gram is not a miss
   });
   const { pence, complete } = totalSpend(list), all = pence + spent;
   return {

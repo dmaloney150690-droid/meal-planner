@@ -110,7 +110,7 @@ input[type=checkbox]:checked::before, .chips label:has(:checked)::before { conte
 .warn .btn { margin-top: .4rem; }
 .totals { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: 0 0 1rem; }
 .totals > div { padding: .9rem 1rem 1rem; border-radius: 20px; background: var(--box); }
-.totals > :only-child { grid-column: 1 / -1; }
+.totals > :only-child, .totals > .full { grid-column: 1 / -1; }
 .totals dt { color: var(--soft); font-size: .875rem; }
 .totals dd { margin: 0; font-size: 1.6rem; font-weight: 500; line-height: 1.25; }
 .totals dd small { display: block; font-size: .85rem; font-weight: 400; color: var(--soft); }
@@ -127,7 +127,7 @@ input[type=checkbox]:checked::before, .chips label:has(:checked)::before { conte
 .strip .short strong { color: var(--red); }
 .day { margin-top: 1.6rem; scroll-margin-top: .75rem; }
 .day header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .4rem 1rem; padding: 0 .25rem .7rem; }
-.day header .meter { flex: 1 0 100%; }
+.day header .meter, .day header p { flex: 1 0 100%; margin: 0; }
 .day h2 { margin: 0; }
 .meal { background: var(--box); border-radius: 24px; padding: 1rem; content-visibility: auto; contain-intrinsic-size: auto 11rem; }
 .day .meal + .meal, .bulk + .bulk { margin-top: .6rem; }

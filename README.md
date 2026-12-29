@@ -13,6 +13,6 @@ Every recipe shows its source, credit and licence in the app. They were adapted:
 - based.cooking recipes: released under the Unlicense.
 - Freezer recipes whose id starts with `own-`: written for this app and released under CC0 1.0. They have not been kitchen-tested yet.
 - Everyday meals whose id starts with `meal-`: written for this app and released under CC0 1.0. They have not been kitchen-tested yet.
-- Quick meals whose id starts with `quick-`, slow cooker meals whose id starts with `slow-` and breakfasts whose id starts with `breakfast-`: written for this app and released under CC0 1.0. They have not been kitchen-tested yet.
+- Quick meals whose id starts with `quick-`, slow cooker meals whose id starts with `slow-`, packed lunches whose id starts with `packed-`, meals whose id starts with `gym-` or `home-` and breakfasts whose id starts with `breakfast-`: written for this app and released under CC0 1.0. They have not been kitchen-tested yet.
 - Snacks whose id starts with `snack-`: written for this app and released under CC0 1.0. Protein in bought snacks comes from the page linked on each one, and figures marked as estimates should be checked against the pack. Prices are estimates.
-- Protein values: UK Composition of Foods Integrated Dataset (CoFID), Open Government Licence v3.0.
+- Protein, calorie and fibre values: UK Composition of Foods Integrated Dataset (CoFID), Open Government Licence v3.0.

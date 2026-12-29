@@ -6,16 +6,18 @@ import { itemKey, round } from "./units.js";
 // Finds the plan with the lowest score. In order of importance: every meal
 // filled, nothing eaten after it goes off, within budget, protein met, then
 // little fresh food left over, varied dishes and cheap. Weights are in pence: 1g
-// of missing protein counts as £6, a repeated dish £9, and fresh food left at the
+// of missing protein counts as £6, a calorie over the daily limit £10, a repeated dish £9, and fresh food left at the
 // end five times what it cost. One dish twice in a day, or more often than
 // mostOften, costs far more, so saving food never means the same meal all week.
-const EMPTY = 1e9, GONE_OFF = 1e7, OVER = 1000, GAP = 600, REPEAT = 900, BACK_TO_BACK = 600, ONE_BOWL = 2500, SAME_DAY = 2000, TOO_OFTEN = 4000, COOK = 60, SNACK_AGAIN = 60, LIKED = 150, WASTE = 5, SHELF = 0.25, EXPIRED = 4;
+// Meals the user asked for each count as £2 cheaper than they are, and ones they make already as £5.
+const EMPTY = 1e9, GONE_OFF = 1e7, OVER = 1000, GAP = 600, REPEAT = 900, BACK_TO_BACK = 600, ONE_BOWL = 2e5, SAME_DAY = 2000, TOO_OFTEN = 4000, COOK = 60, SNACK_AGAIN = 60, LIKED = 150, ASKED = 200, MINE = 500, WASTE = 5, SHELF = 0.25, EXPIRED = 4, KCAL = 1000, AT_WORK = 1e8;
 // Kept simple, each time cooking and each thing to buy costs more, and having a dish again costs less.
 const SIMPLE = { cook: 800, again: 300, line: 40, breakfast: 200 };
 // While searching, going over budget costs less at first, so the search can pass
 // through a dear plan on the way to a better cheap one. The final choice uses OVER.
 const OVER_START = 40;
 
+export const isAsked = (r) => /^(gym|home)-/.test(r.id);
 export const mostOften = (days) => 2 + Math.ceil(days / 5); // 3 times in 5 days, 4 in a week, 5 in a fortnight
 const isoDay = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
 export const dayNo = (iso) => Date.parse(iso) / 864e5;
@@ -53,16 +55,16 @@ export function scorer({ bulk = [], inputs, recipes, items, prices, pantry, rati
       if (!n.vagueUnit) { if (stock[i][0]?.qty !== Infinity) needs.push([i, n.qty / r.servings]); }
       else if (VAGUE_SHARE[n.vagueUnit] && !inPantry[i]) vague.push([i, (n.vagueQty * VAGUE_SHARE[n.vagueUnit]) / r.servings]);
     }
-    return [r.id, { id: r.id, needs, own: needs.filter(([i]) => stock[i].length), vague, all: [...needs, ...vague].map(([i]) => i), protein: r.protein, ready: !!r.ready, slow: !!r.handsOn, breakfast: !!r.ready && r.meals.includes("breakfast"), main: r.needs[0]?.item, like: (ratings[r.id] ?? 0) > 0 }];
+    return [r.id, { id: r.id, needs, own: needs.filter(([i]) => stock[i].length), vague, all: [...needs, ...vague].map(([i]) => i), protein: r.protein, kcal: r.kcal ?? 0, asked: r.id.startsWith("home-") ? MINE : isAsked(r) ? ASKED : 0, ready: !!r.ready, slow: !!r.handsOn, then: !!r.then, packed: !!r.packed, breakfast: !!r.ready && r.meals.includes("breakfast"), main: r.needs[0]?.item, like: (ratings[r.id] ?? 0) > 0 }];
   }));
 
   function start() {
     const total = new Float64Array(items.length), share = new Float64Array(items.length);
     const cost = new Float64Array(items.length), waste = new Float64Array(items.length), late = new Float64Array(items.length);
     const uses = stock.map(() => []); // what the plan takes from each food in the pantry, in date order
-    const batches = new Set(), protein = new Map(), eaten = new Map(), most = mostOften(inputs.days);
+    const batches = new Set(), protein = new Map(), kcal = new Map(), eaten = new Map(), most = mostOften(inputs.days);
     const tooOften = (n) => TOO_OFTEN * Math.max(0, n - most);
-    let pence = 0, wasted = 0, frozen = 0, bad = 0, extra = 0, gap = 0, empty = 0, lines = 0;
+    let pence = 0, wasted = 0, frozen = 0, bad = 0, extra = 0, gap = 0, rich = 0, empty = 0, lines = 0;
 
     function price1(i) {
       pence -= cost[i]; wasted -= waste[i]; bad -= late[i];
@@ -112,8 +114,9 @@ export function scorer({ bulk = [], inputs, recipes, items, prices, pantry, rati
       }
       if (b.r.slow && b.meals && b.portions < 2) extra += sign * ONE_BOWL; // nobody fills a slow cooker for one bowl
       if (b.r.slow && b.noon) extra += sign * ONE_BOWL; // or has hours to spare before lunch
+      if (b.work && !b.r.packed) extra += sign * AT_WORK; // nobody can cook at work
       if (freeze) frozen += sign * b.portions;
-      extra += sign * ((b.r.ready ? 0 : effort.cook) - (b.r.like ? LIKED : 0));
+      extra += sign * ((b.r.ready ? 0 : effort.cook) - (b.r.like ? LIKED : 0) - b.r.asked * b.meals);
       if (b.r.ready) { // the same yogurt most days is fine
         for (const o of batches) {
           if (o === b) continue;
@@ -123,7 +126,7 @@ export function scorer({ bulk = [], inputs, recipes, items, prices, pantry, rati
         return;
       }
       for (const o of batches) if (o !== b && o.r === b.r) extra += sign * (effort.again + (o.meals && b.meals && o.day <= b.last && b.day <= o.last ? SAME_DAY : o.day <= b.last + 1 && b.day <= o.last + 1 ? BACK_TO_BACK : 0));
-      const before = eaten.get(b.r) ?? 0, after = before + sign * b.meals;
+      const before = eaten.get(b.r) ?? 0, after = before + sign * (b.r.then ? 1 : b.meals); // leftovers that become another dish aren't the same one again
       extra += tooOften(after) - tooOften(before);
       eaten.set(b.r, after);
     }
@@ -149,7 +152,12 @@ export function scorer({ bulk = [], inputs, recipes, items, prices, pantry, rati
     return {
       add: (b) => change(b, 1),
       remove: (b) => change(b, -1),
-      eat(day, grams) {
+      eat(day, grams, calories = 0) {
+        if (inputs.calories) {
+          const had = kcal.get(day) ?? 0, past = (n) => Math.max(0, n - inputs.calories);
+          rich += past(had + calories) - past(had);
+          kcal.set(day, had + calories);
+        }
         const before = protein.get(day) ?? 0;
         if (protein.has(day)) gap -= Math.max(0, inputs.protein - before);
         protein.set(day, before + grams);
@@ -157,7 +165,7 @@ export function scorer({ bulk = [], inputs, recipes, items, prices, pantry, rati
       },
       leaveEmpty: (n) => { empty += n; },
       result(over = OVER) {
-        const base = EMPTY * empty + GONE_OFF * (bad + Math.max(0, frozen - (inputs.freezer ?? 0))) + pence + wasted + extra + effort.line * lines + GAP * gap;
+        const base = EMPTY * empty + GONE_OFF * (bad + Math.max(0, frozen - (inputs.freezer ?? 0))) + pence + wasted + extra + effort.line * lines + GAP * gap + KCAL * rich;
         return { points: base + over * Math.max(0, pence - inputs.budget), pence: Math.round(pence), gap };
       },
     };
@@ -171,12 +179,12 @@ export function scorer({ bulk = [], inputs, recipes, items, prices, pantry, rati
 function load(state, light, slots) {
   const batches = new Map();
   for (const s of slots) {
-    state.eat(s.day, s.recipeId ? s.portions * light.get(s.recipeId).protein : 0);
+    state.eat(s.day, s.recipeId ? s.portions * light.get(s.recipeId).protein : 0, s.recipeId ? s.portions * light.get(s.recipeId).kcal : 0);
     if (!s.recipeId) state.leaveEmpty(1);
     else if (!s.done && !s.leftover) {
       const b = batches.get(s.cooked);
       if (b) { b.portions += s.portions; b.meals++; b.last = Math.max(b.last, s.day); b.day = Math.min(b.day, s.day); }
-      else batches.set(s.cooked, { r: light.get(s.recipeId), day: s.day, last: s.day, portions: s.portions, meals: 1, noon: s.meal === "lunch" });
+      else batches.set(s.cooked, { r: light.get(s.recipeId), day: s.day, last: s.day, portions: s.portions, meals: 1, noon: s.meal === "lunch", work: s.menu === "packed lunch" });
     }
   }
   for (const b of batches.values()) state.add(b);
@@ -202,12 +210,13 @@ export function search(slots, options, tools, { batch, simple, seed = 1, effort 
 
   // group[k] is the batch slot k eats from: { r, day, last, portions, at: [k, …] }
   const group = free.map(() => null);
-  // The meals a slot's batch can also cover: the same meal the next day or, kept
-  // simple, the next day's lunch from a dinner, so one evening's cooking does both.
-  const next = free.map((s) => (batch ? free.flatMap((n, k) => (n.day === s.day + 1 && ((n.meal === s.meal && from(n) === from(s)) || (simple && s.meal === "dinner" && n.meal === "lunch")) ? [k] : [])) : []));
-  const make = (r, at) => ({ r, at, meals: at.length, noon: free[at[0]].meal === "lunch", day: free[at[0]].day, last: free[at.at(-1)].day, portions: at.reduce((t, k) => t + free[k].portions, 0) });
-  const put = (g) => { state.add(g); for (const k of g.at) { group[k] = g; state.eat(free[k].day, free[k].portions * g.r.protein); } };
-  const take = (g) => { state.remove(g); for (const k of g.at) { group[k] = null; state.eat(free[k].day, -free[k].portions * g.r.protein); } };
+  // The meals a slot's batch can also cover: the same meal the next day or, kept simple or
+  // for work, the next day's lunch from a dinner, so one evening's cooking does both.
+  const packed = (n) => from(n) === "packed lunch";
+  const next = free.map((s) => (batch ? free.flatMap((n, k) => (n.day === s.day + 1 && ((n.meal === s.meal && (from(n) === from(s) || packed(n))) || ((simple || packed(n)) && s.meal === "dinner" && n.meal === "lunch")) ? [k] : [])) : []));
+  const make = (r, at) => ({ r, at, meals: at.length, noon: free[at[0]].meal === "lunch", work: from(free[at[0]]) === "packed lunch", day: free[at[0]].day, last: free[at.at(-1)].day, portions: at.reduce((t, k) => t + free[k].portions, 0) });
+  const put = (g) => { state.add(g); for (const k of g.at) { group[k] = g; state.eat(free[k].day, free[k].portions * g.r.protein, free[k].portions * g.r.kcal); } };
+  const take = (g) => { state.remove(g); for (const k of g.at) { group[k] = null; state.eat(free[k].day, -free[k].portions * g.r.protein, -free[k].portions * g.r.kcal); } };
   // Give the slots in at one recipe. Slots that shared a batch with them keep their dish.
   const apply = (r, at) => {
     const old = [...new Set(at.map((k) => group[k]).filter(Boolean))], fresh = [];
