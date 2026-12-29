@@ -247,3 +247,30 @@ aside > .small { margin-top: var(--s15); }
 #results > .panel + p { margin-top: var(--s2); }
 .inside > .full-recipe { padding-top: var(--s2); }
 @media (min-width: 64rem) { .meals .search { grid-template-columns: minmax(0, 1fr); } .meals .find { max-width: 32rem; } }
+
+/* List */
+.heading { margin-bottom: var(--s25); }
+.heading p { margin-top: var(--s05); }
+.heading b { color: var(--ink); }
+.heading b.over { color: var(--bad); }
+.aisle { margin: var(--s4) 0 var(--s15); }
+.block > h2 + .aisle { margin-top: 0; }
+.aisle + p { margin-bottom: var(--s15); }
+.shelf > li { padding: var(--s15) 0; }
+.shelf .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s2); }
+.shelf .line label { display: flex; align-items: center; gap: var(--s2); min-height: 3rem; font-weight: 400; cursor: pointer; }
+.shelf b { display: block; overflow-wrap: anywhere; }
+.shelf .line label .small { display: block; }
+.done b { text-decoration: line-through; }
+.done .line label { color: var(--muted); }
+.ticket { position: relative; min-width: 4.5rem; min-height: 3rem; margin-right: calc(var(--s1) * -1); padding: 0 var(--s1); border: 0; border-radius: var(--btn-r); background: none; text-align: right; font-variant-numeric: tabular-nums; transition: transform var(--quick); }
+.ticket strong { display: block; }
+.ticket .small { color: var(--muted); }
+.ticket.mine .small { color: var(--accent); font-weight: 600; }
+.price { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s15); align-items: end; max-width: 28rem; padding: var(--s15) 0; }
+.code { max-width: 20rem; margin: var(--s2) 0 0; padding: var(--s1) var(--s1) var(--s2); border-radius: var(--card-r); background: #FFFFFF; color: var(--page); }
+.code svg { display: block; width: 100%; }
+.code figcaption { padding: 0 var(--s1); font-size: .875rem; line-height: 1.25rem; }
+.sent { margin-bottom: var(--s5); padding-bottom: var(--s5); border-bottom: 1px solid var(--line); }
+.till-link { margin-top: var(--s4); }
+@media (min-width: 64rem) { .cols > .first { grid-area: 1 / 1; } .cols > .first > .block:first-child { margin-top: 0; } }

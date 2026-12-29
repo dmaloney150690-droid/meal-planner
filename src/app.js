@@ -248,15 +248,16 @@ const views = {
     if (!state.plan.length && !state.inputs.batches.length) return sentList() || empty("Nothing to buy yet", "Your shopping list appears once you have a plan.");
     const { list, sum, stale, ups } = current();
     const aisles = [...new Set(items.map((i) => i.aisle))].map((a) => [a, list.buy.filter((b) => info(b.item)?.aisle === a)]).filter(([, b]) => b.length);
-    return `${sentList()}<div class="top"><h1>${SHOPS[state.inputs.shop]} list</h1></div>${staleNote(stale)}<div class="cols"><aside>${totals(sum)}
-    ${list.buy.length ? `<div class="acts">${navigator.share ? '<button class="btn main" data-act="share">Share list</button>' : ""}<button class="btn ${navigator.share ? "text" : ""}" data-act="copy">Copy list</button><button class="btn text" data-act="qr" aria-expanded="${!!code}">${code ? "Hide QR code" : "Show QR code"}</button></div>${code ?? ""}` : ""}
-    <p class="soft small">Estimates are rough and start the same for every shop. Tap a price to correct it.</p></aside><div>
-    ${aisles.map(([a, buy], i) => `<section class="block"><h2>${a}</h2><ul class="shelf">${buy.map(ticketRow).join("")}</ul></section>`).join("") || "<p>You already have everything for this plan.</p>"}
+    const cost = `${sum.complete ? "" : "At least "}<b class="${sum.overBudget ? "over" : ""}">${pounds(sum.pence)}</b> of ${pounds(state.inputs.budget)}${state.spent ? `, ${pounds(state.spent)} already bought` : ""}`;
+    const put = (where) => (list.buy.length ? `<div class="${where}"><button class="btn main" data-act="bought" ${list.buy.some((b) => state.ticked.includes(b.item)) ? "" : "disabled"}>Put ticked items in the pantry</button></div>` : "");
+    return `${sentList()}<header class="heading"><h1>${SHOPS[state.inputs.shop]} list</h1><p class="soft">${cost}</p></header>${staleNote(stale, false)}<div class="cols"><aside>${put("wide-only")}
+    ${list.buy.length ? `<div class="acts even">${navigator.share ? '<button class="btn" data-act="share">Share</button>' : ""}<button class="btn" data-act="copy">Copy</button><button class="btn" data-act="qr" aria-expanded="${!!code}">${code ? "Hide QR" : "QR code"}</button></div>${code ?? ""}` : ""}
+    <p class="soft small">Estimates are rough and start the same for every shop. Tap a price to correct it.</p></aside><div class="first">
+    ${aisles.length ? `<section class="block"><h2>To buy</h2>${aisles.map(([a, buy]) => `<h3 class="aisle">${a}</h3><ul class="shelf">${buy.map(ticketRow).join("")}</ul>`).join("")}</section>` : "<p>You already have everything for this plan.</p>"}
     ${list.check.length ? `<section class="block"><h2>Check you have</h2><p class="soft small">The recipe gives no exact amount, so these are not in the total.</p><ul class="rows">${list.check.map((c) => `<li><label class="tick"><input type="checkbox" data-tick="check:${esc(c.item)}" ${state.ticked.includes(`check:${c.item}`) ? "checked" : ""}> ${esc(named(c.item))}</label><span class="soft">${c.amount === "to taste" && !items.find((i) => i.item === c.item)?.staple ? "amount not given" : c.amount}${c.buy ? ", fresh" : ""}</span></li>`).join("")}</ul></section>` : ""}
     ${list.have.length ? `<section class="block"><h2>Already have</h2><ul class="rows">${list.have.map((h) => `<li><span>${esc(named(h.item))}</span><span class="soft">uses ${qty(h.item, h.used, h.unit)}</span></li>`).join("")}</ul></section>` : ""}
     ${leftoverSection(sum.leftovers, ups)}
-    <div class="acts block">${list.buy.length ? `<button class="btn main" data-act="bought" ${list.buy.some((b) => state.ticked.includes(b.item)) ? "" : "disabled"}>Put ticked items in the pantry</button>` : ""}
-    <button class="btn" data-go="till">Enter the till total</button></div></div></div>`;
+    <button class="btn wide till-link" data-go="till">Enter the till total</button></div></div>${put("dock")}`;
   },
 
   till() {
@@ -355,7 +356,7 @@ function mealCard(s, ups, lead = "") {
 // What will be left of each pack, and what to do with it.
 function leftoverSection(rows, ups) {
   const inDish = new Set(ups.map((u) => u.item)), left = rows.filter((b) => !inDish.has(b.item)), from = shopDay(state.inputs, today());
-  const group = (title, text, list, extra = () => "") => (list.length ? `<h3 class="sub">${title}</h3><p class="soft small">${text}</p><ul class="rows">${list.map((b) => `<li><span>${esc(named(b.item))}${extra(b)}</span><span class="soft">${qty(b.item, b.leftover ?? b.qty, b.unit)}</span></li>`).join("")}</ul>` : "");
+  const group = (title, text, list, extra = () => "") => (list.length ? `<h3 class="aisle">${title}</h3><p class="soft small">${text}</p><ul class="rows">${list.map((b) => `<li><span>${esc(named(b.item))}${extra(b)}</span><span class="soft">${qty(b.item, b.leftover ?? b.qty, b.unit)}</span></li>`).join("")}</ul>` : "");
   const fresh = left.filter((b) => info(b.item).life !== null), worth = fresh.reduce((t, b) => t + (b.leftover / b.pack) * (b.pence / b.packs), 0);
   const until = (b) => `<br><span class="small soft">Keeps until about ${day(addDays(from, info(b.item).life))}</span>`;
   if (!left.length && !ups.length) return "";
@@ -444,7 +445,7 @@ function toSend() {
 // A list opened from a link or QR code, kept apart from this device's own plan.
 function sentList() {
   const s = state.sent;
-  return s ? `<section class="sent"><div class="top"><h1>${esc(s.shop)} list sent to you</h1></div>${s.aisles.map(([a, rows], i) => `<section class="block"><h2>${esc(a)}</h2><ul class="shelf">${rows.map(([name, detail], k) => `<li class="${s.ticked.includes(`${i}.${k}`) ? "done" : ""}"><div class="line"><label><input type="checkbox" data-sent="${i}.${k}" ${s.ticked.includes(`${i}.${k}`) ? "checked" : ""}><span><b>${esc(name)}</b><span class="small soft">${esc(detail)}</span></span></label></div></li>`).join("")}</ul></section>`).join("")}<button class="btn wide" data-act="unsend">Remove this list</button></section>` : "";
+  return s ? `<section class="sent"><div class="top"><h1>${esc(s.shop)} list sent to you</h1></div>${s.aisles.map(([a, rows], i) => `<h3 class="aisle">${esc(a)}</h3><ul class="shelf">${rows.map(([name, detail], k) => `<li class="${s.ticked.includes(`${i}.${k}`) ? "done" : ""}"><div class="line"><label><input type="checkbox" data-sent="${i}.${k}" ${s.ticked.includes(`${i}.${k}`) ? "checked" : ""}><span><b>${esc(name)}</b><span class="small soft">${esc(detail)}</span></span></label></div></li>`).join("")}</ul>`).join("")}<button class="btn wide" data-act="unsend">Remove this list</button></section>` : "";
 }
 
 async function showCode() {
@@ -482,7 +483,7 @@ function ticketRow(b) {
   const i = info(b.item), on = state.ticked.includes(b.item);
   return `<li class="${on ? "done" : ""}"><div class="line"><label><input type="checkbox" data-tick="${esc(b.item)}" ${on ? "checked" : ""}><span><b>${esc(named(b.item))}</b><span class="small soft">${packs(b)}, need ${b.vague ?? qty(b.item, b.shortfall, b.unit)}</span>${b.freeze ? `<span class="small freeze">Freeze ${b.vague ? "it" : qty(b.item, b.freeze, b.unit)} when you get home</span>` : ""}${b.spoils ? '<span class="small over">Won\'t last until you need it: buy it nearer the day</span>' : ""}</span></label>
     <button class="ticket ${b.source === "user" ? "mine" : ""}" data-price="${esc(b.item)}" aria-expanded="${editing === b.item}" aria-label="${esc(named(b.item))}, ${pounds(b.pence)}, ${b.source === "user" ? "your price" : "estimate"}. Change price"><strong>${pounds(b.pence)}</strong><span class="small">${b.source === "user" ? "your price" : "estimate"}</span></button></div>
-    ${editing === b.item ? `<form class="price" data-form="price" data-item="${esc(b.item)}"><label>Price per pack (£)<input name="pence" inputmode="decimal" value="${(b.pence / b.packs / 100).toFixed(2)}" required></label><label>Pack size (${b.unit === "each" ? "items" : b.unit})<input name="pack" inputmode="decimal" value="${b.pack}" required></label><button class="btn main">Save price</button><button class="btn" type="button" data-price="${esc(b.item)}">Cancel</button></form>` : ""}</li>`;
+    ${editing === b.item ? `<form class="price" data-form="price" data-item="${esc(b.item)}"><label>Price per pack (£)<input name="pence" inputmode="decimal" value="${(b.pence / b.packs / 100).toFixed(2)}" required></label><label>Pack size (${b.unit === "each" ? "items" : b.unit})<input name="pack" inputmode="decimal" value="${b.pack}" required></label><button class="btn">Save price</button><button class="btn text" type="button" data-price="${esc(b.item)}">Cancel</button></form>` : ""}</li>`;
 }
 
 function toast(text, undo = false) {
