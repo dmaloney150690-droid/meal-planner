@@ -284,3 +284,7 @@ summary::-webkit-details-marker { display: none; }
 .dock .btn { width: 100%; }
 @media (max-width: 22rem) { .addrow { grid-template-columns: 1fr 1fr; } .addrow > :first-child { grid-column: 1 / -1; } }
 @media (min-width: 64rem) { .dock { display: none; } .top .wide-only { display: inline-flex; } .setup .top { position: sticky; top: 0; z-index: 1; margin-top: calc(var(--s2) * -1); padding: var(--s2) 0; background: var(--page); } }
+
+/* Till */
+.till .field input { max-width: 16rem; }
+.till .rows { margin-top: var(--s2); }

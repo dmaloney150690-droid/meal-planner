@@ -252,17 +252,17 @@ const views = {
   till() {
     const { shops, startingWeekly } = state, est = estimate();
     const weeks = weeklySpend(shops, startingWeekly);
-    return `<h1>What you spent</h1>
-    <form data-form="till" class="grid">
+    return `<div class="top"><h1>What you spent</h1></div>
+    <div class="two till"><div><form data-form="till" class="panel pad grid">
       <label>Till total (£)<input name="till" inputmode="decimal" required></label>
       <label>Date<input type="date" name="date" value="${today()}" required></label>
-      <button class="btn main" style="grid-column:1/-1">Save shop</button>
-    </form>
-    <p class="soft small">${est !== null ? `This will be compared with the ${SHOPS[state.inputs.shop]} estimate of ${pounds(est)} for ${state.bought ? "what you put in the pantry" : "your current list"}.` : "With no shopping list, there is no estimate to compare against."}</p>
-    <h2>Weekly spend</h2>
-    <label>What you used to spend a week (£)<input data-in="startingWeekly" inputmode="decimal" value="${startingWeekly === null ? "" : (startingWeekly / 100).toFixed(2)}"></label>
-    <ul class="rows">${weeks.map((w) => `<li><span>Week of ${day(w.week, { day: "numeric", month: "short" })}</span><span><strong>${pounds(w.pence)}</strong>${w.saved === null ? "" : w.saved >= 0 ? `, ${pounds(w.saved)} less` : `, <span class="over">${pounds(-w.saved)} more</span>`}</span></li>`).join("") || '<li class="soft">Save a shop to see your weekly spend.</li>'}</ul>
-    ${shops.length ? `<h2>Shops</h2><ul class="rows">${shops.map((s, i) => [s, i]).reverse().map(([s, i]) => `<li><span><strong>${pounds(s.till)}</strong> at ${SHOPS[s.shop]}, ${day(s.date, { day: "numeric", month: "short" })}<br><span class="small soft">${s.estimate === null ? "No estimate" : `Estimate ${pounds(s.estimate)}: ${s.diffPence === 0 ? "exactly right" : `${pounds(Math.abs(s.diffPence))}${s.percent === null ? "" : ` (${Math.abs(s.percent)}%)`} ${s.diffPence > 0 ? "over" : "under"}`}`}</span></span><button class="btn" data-unshop="${i}" aria-label="Remove shop of ${pounds(s.till)}">Remove</button></li>`).join("")}</ul>` : ""}`;
+      <button class="btn main full">Save shop</button>
+    <p class="soft small full">${est !== null ? `This will be compared with the ${SHOPS[state.inputs.shop]} estimate of ${pounds(est)} for ${state.bought ? "what you put in the pantry" : "your current list"}.` : "With no shopping list, there is no estimate to compare against."}</p>
+    </form></div>
+    <div><section class="block"><h2>Weekly spend</h2>
+    <label class="field">What you used to spend a week (£)<input data-in="startingWeekly" inputmode="decimal" value="${startingWeekly === null ? "" : (startingWeekly / 100).toFixed(2)}"></label>
+    <ul class="rows">${weeks.map((w) => `<li><span>Week of ${day(w.week, { day: "numeric", month: "short" })}</span><span><strong>${pounds(w.pence)}</strong>${w.saved === null ? "" : w.saved >= 0 ? `, ${pounds(w.saved)} less` : `, <span class="over">${pounds(-w.saved)} more</span>`}</span></li>`).join("") || '<li class="soft">Save a shop to see your weekly spend.</li>'}</ul></section>
+    ${shops.length ? `<section class="block"><h2>Shops</h2><ul class="rows">${shops.map((s, i) => [s, i]).reverse().map(([s, i]) => `<li><span><strong>${pounds(s.till)}</strong> at ${SHOPS[s.shop]}, ${day(s.date, { day: "numeric", month: "short" })}<br><span class="small soft">${s.estimate === null ? "No estimate" : `Estimate ${pounds(s.estimate)}: ${s.diffPence === 0 ? "exactly right" : `${pounds(Math.abs(s.diffPence))}${s.percent === null ? "" : ` (${Math.abs(s.percent)}%)`} ${s.diffPence > 0 ? "over" : "under"}`}`}</span></span><button class="btn text" data-unshop="${i}" aria-label="Remove shop of ${pounds(s.till)}">Remove</button></li>`).join("")}</ul></section>` : ""}</div></div>`;
   },
 };
 
