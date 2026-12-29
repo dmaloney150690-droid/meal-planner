@@ -159,7 +159,7 @@ const views = {
     const chips = (name, all, on) => `<div class="chips">${Object.entries(all).map(([v, l]) => `<label><input type="checkbox" data-set="${name}" value="${v}" ${on.includes(v) ? "checked" : ""}>${l}</label>`).join("")}</div>`;
     const leftOut = n.allergens.length + n.dislikes.length;
     const toggle = (name, title, text) => `<label class="toggle"><span>${title}<span class="small soft">${text}</span></span><input type="checkbox" role="switch" data-in="${name}" ${n[name] ? "checked" : ""}></label>`, go = state.plan.length ? "Replan" : "Plan meals";
-    return `<div class="setup"><div class="top"><h1>Plan your meals</h1><button class="btn main wide-only" data-act="replan">${go}</button></div>
+    return `<div class="setup"><div class="top"><h1>Plan your meals</h1><div class="wide-only"><button class="btn main" data-act="replan">${go}</button></div></div>
     <div class="two"><div>
     <section class="panel"><div class="grid pad">
       <label>Supermarket<select data-in="shop">${Object.entries(SHOPS).map(([v, l]) => `<option value="${v}" ${v === n.shop ? "selected" : ""}>${l}</option>`).join("")}</select></label>
