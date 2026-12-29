@@ -314,3 +314,7 @@ aside > .small { margin-top: var(--s15); }
 .kinds .chip { flex: none; }
 @media (max-width: 22rem) { .addrow { grid-template-columns: 1fr 1fr; } .addrow > :first-child { grid-column: 1 / -1; } }
 @media (min-width: 64rem) { .setup .top { position: sticky; top: 0; z-index: 1; margin: -1rem 0 var(--s2); padding: var(--s2) 0; background: var(--page); } .setup .top .wide-only { width: 14rem; } }
+
+/* Till */
+.till .rows { margin-top: var(--s2); }
+.till .field input { max-width: 16rem; }

@@ -267,9 +267,8 @@ const views = {
     <div class="two till"><div><form data-form="till" class="panel pad grid">
       <label>Till total (£)<input name="till" inputmode="decimal" required></label>
       <label>Date<input type="date" name="date" value="${today()}" required></label>
-      <button class="btn main full">Save shop</button>
-    <p class="soft small full">${est !== null ? `This will be compared with the ${SHOPS[state.inputs.shop]} estimate of ${pounds(est)} for ${state.bought ? "what you put in the pantry" : "your current list"}.` : "With no shopping list, there is no estimate to compare against."}</p>
-    </form></div>
+      <p class="soft small full">${est !== null ? `This will be compared with the ${SHOPS[state.inputs.shop]} estimate of ${pounds(est)} for ${state.bought ? "what you put in the pantry" : "your current list"}.` : "With no shopping list, there is no estimate to compare against."}</p>
+    <button class="btn main full">Save shop</button></form></div>
     <div><section class="block"><h2>Weekly spend</h2>
     <label class="field">What you used to spend a week (£)<input data-in="startingWeekly" inputmode="decimal" value="${startingWeekly === null ? "" : (startingWeekly / 100).toFixed(2)}"></label>
     <ul class="rows">${weeks.map((w) => `<li><span>Week of ${day(w.week, { day: "numeric", month: "short" })}</span><span><strong>${pounds(w.pence)}</strong>${w.saved === null ? "" : w.saved >= 0 ? `, ${pounds(w.saved)} less` : `, <span class="over">${pounds(-w.saved)} more</span>`}</span></li>`).join("") || '<li class="soft">Save a shop to see your weekly spend.</li>'}</ul></section>
