@@ -126,7 +126,7 @@ export function buildPlan(inputs, recipes, items, extras = {}) {
     for (const meal of MEALS) {
       const portions = inputs.meals[meal] ?? 0, id = `${date}-${meal}`, old = kept.get(id);
       if (old?.done) slots.push({ ...old, day: dayNo(date), fixed: true });
-      else if (portions) slots.push({ id, date, meal, recipeId: null, cooked: id, portions, locked: false, ...old, ...(old && { portions, cooked: kept.has(old.cooked) ? old.cooked : id }), day: dayNo(date), menu: menuFor(inputs, meal, date), fixed: !!old });
+      else if (portions && !(today && date < today)) slots.push({ id, date, meal, recipeId: null, cooked: id, portions, locked: false, ...old, ...(old && { portions, cooked: kept.has(old.cooked) ? old.cooked : id }), day: dayNo(date), menu: menuFor(inputs, meal, date), fixed: !!old });
     }
   }
   const open = (b, s) => !s.fixed && s.portions <= b.left && (!today || s.date >= today) && usable(b, s.date) && byId.get(b.cooked).meals.includes(s.meal);
@@ -164,7 +164,7 @@ export function buildPlan(inputs, recipes, items, extras = {}) {
 export function planToMeetProtein(inputs, recipes, items, extras = {}) {
   const attempt = (budget) => {
     const n = { ...inputs, budget }, plan = buildPlan(n, recipes, items, extras);
-    const r = scoreSlots(scoring(n, recipes, items, extras), plan.map((s) => ({ ...s, day: dayNo(s.date) })));
+    const r = scoreSlots(scoring(n, recipes, items, extras), plan.filter((s) => !(extras.today && s.date < extras.today)).map((s) => ({ ...s, day: dayNo(s.date) })));
     return r.gap < 0.5 && plan.every((s) => s.recipeId) ? { pence: r.pence, plan } : null;
   };
   let best = attempt(1e7), low = inputs.budget;

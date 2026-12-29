@@ -57,3 +57,15 @@ export function cooked(plan, id, recipes, pantry, { today, extra = 0, freeze = f
   if (extra > 0) left = addItem(left, { item: recipe.title, qty: extra, unit: "each", cooked: recipe.id, ...(freeze ? { frozen: true } : { useBy: addDays(today, recipe.keeps - 1) }) });
   return { plan: plan.map((s) => (batch.includes(s) ? { ...s, done: true } : s)), pantry: left, missing };
 }
+
+// Meals on days gone by count as cooked and eaten, so nobody has to say so. A batch
+// cooked on one of those days is done, even if some of it is for later. When there was
+// nothing in the pantry to take, the pantry comes back as the very same list.
+export function settle(plan, recipes, pantry, today, ups = []) {
+  let out = { plan, pantry };
+  for (const { id, date } of plan) {
+    const s = out.plan.find((x) => x.id === id);
+    if (date < today && s.recipeId && !s.done) out = cooked(out.plan, id, recipes, out.pantry, { today: date, extras: ups.filter((u) => u.cook === id) });
+  }
+  return { plan: out.plan, pantry: out.pantry };
+}
