@@ -154,3 +154,87 @@ body:has(.dock) #toast { bottom: calc(var(--bar) + 6rem); }
   .wide-only { display: inline-flex; }
   #toast, body:has(.dock) #toast { left: calc(50% + 7.5rem); bottom: var(--s4); }
 }
+
+/* Plan: a greeting, the next meal, then a row a meal that opens. The same rows show search results on Meals. */
+.hello { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); }
+.art { flex: none; width: 9.375rem; height: 4.5rem; fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.empty { padding: var(--s25); background: var(--card); border-radius: var(--card-r); }
+.empty p { margin: var(--s1) 0 var(--s3); }
+.lead, .task { padding: var(--s25); }
+.lead { background: var(--card); border-radius: var(--card-r); }
+.task + .task { border-top: 1px solid var(--line); }
+.label { display: flex; align-items: center; gap: var(--s05); }
+.label .icon { width: 1rem; height: 1rem; color: var(--accent); }
+.dish { display: block; margin: var(--s05) 0; font: var(--label); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.meal .small { display: block; }
+.meal .label { display: flex; }
+.meal p.small { margin-top: var(--s1); }
+details.meal { padding: 0 var(--s25); }
+details.meal + .meal, .none + .meal, details.meal + .none { border-top: 1px solid var(--line); }
+.none { padding: var(--s25); margin: 0 !important; color: var(--bad); }
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+.meal > summary { display: flex; align-items: center; gap: var(--s2); min-height: 4.5rem; margin: 0 calc(var(--s25) * -1); padding: var(--s2) var(--s25); border-radius: var(--card-r); }
+.meal > summary:focus-visible { outline-offset: -2px; }
+.what { flex: 1; min-width: 0; }
+.what .dish { margin: 0; font: 600 1rem/1.5rem Inter, system-ui, sans-serif; letter-spacing: 0; }
+.what > .small + .small { margin-top: var(--s05); }
+.meal > summary > .icon { color: var(--muted); transition: transform var(--calm); }
+.meal[open]:not(.eaten) > summary > .icon { transform: rotate(180deg); }
+.eaten > summary .dish { color: var(--muted); }
+.eaten > summary > .icon { color: var(--accent); }
+.inside { padding-bottom: var(--s25); }
+.inside > :first-child { margin-top: 0 !important; }
+.even { gap: var(--s1); margin-top: var(--s15); }
+.even > .btn, .even summary { flex: 1 1 0; padding: 0 var(--s05); }
+.even [aria-pressed=true].btn { background: var(--pill); }
+.marked { display: inline-flex; align-items: center; gap: var(--s05); min-height: 3rem; margin: 0 var(--s1) 0 0; font-weight: 600; }
+.marked .icon { color: var(--accent); }
+.useup, .freeze { color: var(--accent); }
+.star { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; margin-left: auto; padding: 0; border: 0; border-radius: var(--btn-r); background: none; color: var(--muted); transition: transform var(--quick); }
+.star[aria-pressed=true] { color: var(--accent); }
+.star[aria-pressed=true] svg { fill: currentColor; }
+.acts details[open] { flex: 0 0 100%; order: 9; }
+/* Browsers that allow it keep Recipe in the row of buttons while the recipe opens underneath. */
+@supports selector(::details-content) {
+  .acts details { display: contents; }
+  .acts details::details-content { flex: 0 0 100%; order: 9; display: none; }
+  .acts details[open]::details-content { display: block; }
+}
+.full-recipe { max-width: 40rem; padding-top: var(--s1); }
+.full-recipe .acts { margin: 0 0 var(--s2); }
+.full-recipe ul, .full-recipe ol { margin: var(--s2) 0; padding-left: var(--s25); }
+.full-recipe li + li { margin-top: var(--s1); }
+.full-recipe ul li + li { margin-top: var(--s05); }
+.cook { margin-top: var(--s2); }
+.notes { margin-top: var(--s2); }
+.notes .note:last-child { margin-bottom: 0; }
+.strip { display: flex; gap: var(--s1); overflow-x: auto; scrollbar-width: none; margin: var(--s5) calc(var(--s25) * -1) 0; padding: 4px var(--s25); }
+.strip button { position: relative; flex: 1 0 3.75rem; padding: var(--s1) 0; border: 0; border-radius: var(--btn-r); background: var(--card); font-size: .875rem; line-height: 1.25rem; transition: transform var(--quick); }
+.strip span { color: var(--muted); }
+.strip strong { display: block; font-size: 1rem; line-height: 1.5rem; font-variant-numeric: tabular-nums; }
+.strip .now { background: var(--pill); }
+.strip .now span { color: var(--ink); }
+.strip .short strong { color: var(--bad); }
+.strip + .day { margin-top: var(--s4); }
+.day { scroll-margin-top: var(--s2); }
+.day header { margin-bottom: var(--s2); }
+.day header p { margin-top: var(--s05); }
+aside > h2 { margin: var(--s5) 0 var(--s2); }
+aside > .small { margin-top: var(--s15); }
+.sum { padding: var(--s25); }
+.sum > div + div { margin-top: var(--s2); }
+.sum .line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s2); }
+.sum dt, .sum dd { font-size: .875rem; line-height: 1.25rem; color: var(--muted); }
+.sum dd b { font-size: 1rem; line-height: 1.5rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sum dd b.over { color: var(--bad); }
+.sum .meter { margin-top: var(--s1); }
+@media (min-width: 64rem) {
+  .hello { margin-bottom: var(--s4); }
+  .cols { grid-template-columns: minmax(0, 1fr) 21rem; grid-template-rows: auto 1fr; column-gap: var(--s4); align-items: start; }
+  .cols > aside { grid-area: 1 / 2 / span 2; position: sticky; top: 2.5rem; }
+  .cols > .rest { grid-area: 2 / 1; }
+  aside > h2 { display: none; }
+  .strip { margin-left: -4px; margin-right: -4px; padding: 4px; }
+  .empty { max-width: 32rem; }
+}
