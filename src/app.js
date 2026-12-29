@@ -129,7 +129,7 @@ const meter = (part, whole, bad = false) => `<span class="meter ${bad ? "bad" : 
 const credit = (r) => (r.source.book ? `From your copy of ${esc(r.source.book)}${r.source.page ? `, page ${esc(r.source.page)}` : ""}` : `${r.source.url ? `<a href="${esc(r.source.url)}" target="_blank" rel="noopener">${r.ready ? "Where the figure is from" : "Original recipe"}</a>. ` : ""}${esc(r.source.credit)}. Licence: ${esc(r.source.licence)}`);
 // Sections that open and close. What is inside is only built once it is opened.
 const inside = new Map();
-const fold = (id, title, now, body) => { inside.set(id, body); return `<details class="fold" data-fold="${id}" ${folds.has(id) ? "open" : ""}><summary><span>${title}</span><span class="soft">${now}</span></summary><div class="body">${folds.has(id) ? body() : ""}</div></details>`; };
+const fold = (id, title, now, body) => { inside.set(id, body); return `<details class="fold" data-fold="${id}" ${folds.has(id) ? "open" : ""}><summary><span>${title}</span><span class="soft">${now}</span>${icon("down")}</summary><div class="body">${folds.has(id) ? body() : ""}</div></details>`; };
 
 // Where a food lives at home, which is not always its supermarket aisle.
 const AT_HOME = { "Rice, pasta and grains": "Rice, pasta and grains", "Sauces and dressings": "Sauces and condiments", "Baking and snacks": "Baking, nuts and crackers", "Dairy and eggs": "Fridge: dairy and eggs", "Meat and fish": "Fridge: meat and fish", "Fruit and veg": "Fruit and veg", "Bakery": "Bread and wraps", "Frozen": "Freezer", "Snacks and protein": "Protein snacks and shakes" };
@@ -148,32 +148,32 @@ const empty = (title, text) => `<div class="top"><h1>${title}</h1></div><p class
 const views = {
   setup() {
     const { inputs: n, pantry } = state;
-    const stepper = (label, name, value, min, max) => `<div class="stepper"><span id="l-${name}">${label}</span><div><button class="btn" data-step="${name}" data-by="-1" aria-label="Fewer: ${label}" ${value <= min ? "disabled" : ""}>−</button><output aria-labelledby="l-${name}">${value}</output><button class="btn" data-step="${name}" data-by="1" aria-label="More: ${label}" ${value >= max ? "disabled" : ""}>+</button></div></div>`;
+    const stepper = (label, name, value, min, max) => `<div class="stepper"><span id="l-${name}">${label}</span><div><button class="btn" data-step="${name}" data-by="-1" aria-label="Fewer: ${label}" ${value <= min ? "disabled" : ""}>${icon("minus")}</button><output aria-labelledby="l-${name}">${value}</output><button class="btn" data-step="${name}" data-by="1" aria-label="More: ${label}" ${value >= max ? "disabled" : ""}>${icon("plus")}</button></div></div>`;
     const chips = (name, all, on) => `<div class="chips">${Object.entries(all).map(([v, l]) => `<label><input type="checkbox" data-set="${name}" value="${v}" ${on.includes(v) ? "checked" : ""}>${l}</label>`).join("")}</div>`;
     const leftOut = n.allergens.length + n.dislikes.length;
-    return `<h1>Plan your meals</h1>
-    <div class="grid">
+    const toggle = (name, title, text) => `<label class="toggle"><span>${title}<span class="small soft">${text}</span></span><input type="checkbox" role="switch" data-in="${name}" ${n[name] ? "checked" : ""}></label>`, go = state.plan.length ? "Replan" : "Plan meals";
+    return `<div class="setup"><div class="top"><h1>Plan your meals</h1><button class="btn main wide-only" data-act="replan">${go}</button></div>
+    <div class="two"><div>
+    <section class="panel"><div class="grid pad">
       <label>Supermarket<select data-in="shop">${Object.entries(SHOPS).map(([v, l]) => `<option value="${v}" ${v === n.shop ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label>First day<input type="date" data-in="start" value="${n.start}" required></label>
       <label>Budget (£)<input inputmode="decimal" data-in="budget" value="${(n.budget / 100).toFixed(2)}"></label>
       <label>Protein per day (g)<input inputmode="numeric" data-in="protein" value="${n.protein}"></label>
       <label class="full">Most calories a day<input inputmode="numeric" data-in="calories" value="${n.calories ?? ""}" placeholder="No limit"></label>
     </div>
-    <div class="chips simple"><label><input type="checkbox" data-in="simple" ${n.simple ? "checked" : ""}>Keep it simple</label></div>
-    <p class="soft small">${n.simple ? "Meals need 25 minutes or less at the cooker, weekday breakfasts are eggs or skyr, and the plan eats from your freezer every day it can." : "Any recipe can turn up on any day, including cooked breakfasts and longer dinners."}</p>
-    <div class="chips simple"><label><input type="checkbox" data-in="work" ${n.work ? "checked" : ""}>I'm at work Monday to Friday</label></div>
-    <p class="soft small">${n.work ? `Weekday lunches are never cooked on the day. They're ${n.batch ? "left over from the night before, " : ""}out of the freezer, or a packed lunch that takes 15 minutes or less.` : "Lunch can be cooked on any day."}</p>
-    <h2>Days and portions</h2>
+    <div class="rule">${toggle("simple", "Keep it simple", n.simple ? "Meals need 25 minutes or less at the cooker, weekday breakfasts are eggs or skyr, and the plan eats from your freezer every day it can." : "Any recipe can turn up on any day, including cooked breakfasts and longer dinners.")}</div>
+    <div class="rule">${toggle("work", "I'm at work Monday to Friday", n.work ? `Weekday lunches are never cooked on the day. They're ${n.batch ? "left over from the night before, " : ""}out of the freezer, or a packed lunch that takes 15 minutes or less.` : "Lunch can be cooked on any day.")}</div></section>
+    <section class="block"><h2>Days and portions</h2><div class="panel">
     ${stepper("Days", "days", n.days, 1, 14)}
-    ${MEALS.map((m) => stepper(`${cap(m)} portions a day`, m, n.meals[m], 0, 6)).join("")}
-    ${n.meals.snack ? `<div class="chips pair"><label><input type="radio" name="snacks" data-in="snacks" value="quick" ${n.snacks === "quick" ? "checked" : ""}>Grab and go snacks</label><label><input type="radio" name="snacks" data-in="snacks" value="any" ${n.snacks === "any" ? "checked" : ""}>Baked and cooked too</label></div>` : ""}
-    ${freezerSection(stepper)}
-    <h2>Already in the house</h2>
+    ${MEALS.map((m) => `<div class="rule">${stepper(`${cap(m)} portions a day`, m, n.meals[m], 0, 6)}</div>`).join("")}
+    ${n.meals.snack ? `<div class="chips pad"><label><input type="radio" name="snacks" data-in="snacks" value="quick" ${n.snacks === "quick" ? "checked" : ""}>Grab and go snacks</label><label><input type="radio" name="snacks" data-in="snacks" value="any" ${n.snacks === "any" ? "checked" : ""}>Baked and cooked too</label></div>` : ""}</div></section>
+    ${freezerSection(stepper)}</div><div>
+    <section class="block"><h2>Already in the house</h2>
     <p class="soft">Tick what you have and the plan uses it first. Spices and oils count as plenty. Other foods start as one full pack.</p>
-    <label class="find"><span class="soft small">Find a food</span><input type="search" data-find value="${esc(finding)}" placeholder="chickpeas, paprika, eggs" autocomplete="off"></label>
+    <label class="find">Find a food${icon("search")}<input type="search" data-find value="${esc(finding)}" placeholder="chickpeas, paprika, eggs" autocomplete="off"></label>
     <div id="found">${found()}</div>
     <div class="folds">
-    ${pantry.length ? fold("have", "What you have", `${pantry.length} ${pantry.length === 1 ? "item" : "items"}`, () => `<ul class="rows">${pantry.map((b, i) => `<li><span><strong>${esc(b.cooked ? recipe(b.cooked)?.title ?? cap(b.item) : named(b.item))}</strong> ${b.plenty ? "plenty" : b.cooked ? `cooked, ${b.qty} ${b.qty === 1 ? "portion" : "portions"}` : `<label class="much"><input inputmode="decimal" data-much="${i}" value="${b.qty}" aria-label="Amount of ${esc(b.item)}">${b.unit === "each" ? info(b.item)?.one ? `${info(b.item).one}s` : "" : b.unit}</label>`}${b.frozen ? ", frozen" : ""}${b.useBy ? `<br><label class="useby small ${b.useBy < today() ? "over" : "soft"}">${b.useBy < today() ? "Past its use-by, not counted" : b.typical ? "Use by, my guess: check the packet" : "Use by"} <input type="date" data-useby="${i}" value="${b.useBy}"></label>` : ""}</span><span class="acts">${b.useBy && b.useBy >= today() && (b.cooked ? recipe(b.cooked)?.freezes : info(b.item)?.freezes) ? `<button class="btn" data-freeze="${i}" aria-label="Freeze ${esc(b.item)}">Freeze</button>` : ""}<button class="btn" data-drop="${i}" aria-label="Remove ${esc(b.item)}">Remove</button></span></li>`).join("")}</ul>`) : ""}
+    ${pantry.length ? fold("have", "What you have", `${pantry.length} ${pantry.length === 1 ? "item" : "items"}`, () => `<ul class="rows">${pantry.map((b, i) => `<li><span><strong>${esc(b.cooked ? recipe(b.cooked)?.title ?? cap(b.item) : named(b.item))}</strong> ${b.plenty ? "plenty" : b.cooked ? `cooked, ${b.qty} ${b.qty === 1 ? "portion" : "portions"}` : `<label class="much"><input inputmode="decimal" data-much="${i}" value="${b.qty}" aria-label="Amount of ${esc(b.item)}">${b.unit === "each" ? info(b.item)?.one ? `${info(b.item).one}s` : "" : b.unit}</label>`}${b.frozen ? ", frozen" : ""}${b.useBy ? `<br><label class="useby small ${b.useBy < today() ? "over" : "soft"}">${b.useBy < today() ? "Past its use-by, not counted" : b.typical ? "Use by, my guess: check the packet" : "Use by"} <input type="date" data-useby="${i}" value="${b.useBy}"></label>` : ""}</span><span class="acts">${b.useBy && b.useBy >= today() && (b.cooked ? recipe(b.cooked)?.freezes : info(b.item)?.freezes) ? `<button class="btn" data-freeze="${i}" aria-label="Freeze ${esc(b.item)}">Freeze</button>` : ""}<button class="btn text" data-drop="${i}" aria-label="Remove ${esc(b.item)}">Remove</button></span></li>`).join("")}</ul>`) : ""}
     ${PLACES.map((p) => { const all = places.get(p) ?? [], n = all.filter(held).length, usual = all.filter((i) => i.staple && !held(i)); return fold(p, p, n ? `${n} of ${all.length}` : `${all.length}`, () => `${usual.length > 1 ? `<button class="btn" data-usual="${esc(p)}">Tick the ${usual.length} usual ones</button>` : ""}<div class="chips">${all.map(foodChip).join("")}</div>`); }).join("")}
     ${fold("other", "Something else", "", () => `<form data-form="pantry" class="addrow">
       <label>Food<input name="item" list="names" required autocomplete="off"></label>
@@ -183,14 +183,14 @@ const views = {
       <button class="btn full">Add to pantry</button>
     </form>
     <datalist id="names">${items.map((i) => `<option value="${esc(i.label ?? i.item)}">`).join("")}</datalist>`)}
-    </div>
-    <h2>Settings</h2>
+    </div></section>
+    <section class="block"><h2>Settings</h2>
     <div class="folds">
     ${fold("cook", "Time and equipment", `up to ${n.maxMinutes} minutes`, () => `    <label>Longest cooking time (minutes)<input inputmode="numeric" data-in="maxMinutes" value="${n.maxMinutes}"></label>
-    <div class="chips" style="margin-top:.8rem"><label><input type="checkbox" data-in="batch" ${n.batch ? "checked" : ""}>Batch cook, so a dish covers 2 days if it keeps</label></div>
+    ${toggle("batch", "Batch cook", "A dish covers 2 days if it keeps.")}
     ${stepper("Freezer space (portions)", "freezer", n.freezer, 0, 40)}
     <p class="soft small">For frozen meals, and fresh food that would go off before the day you cook it. At 0, the plan only uses food that lasts.</p>
-    <h3 style="margin:1.1rem 0 .5rem">Equipment</h3>${chips("equipment", KIT, n.equipment)}`)}
+    <h3>Equipment</h3>${chips("equipment", KIT, n.equipment)}`)}
     ${fold("foods", "Foods to leave out", leftOut ? `${leftOut} left out` : "none", () => `    ${chips("allergens", Object.fromEntries(ALLERGENS.map((a) => [a, cap(a)])), n.allergens)}
     <p class="soft small">Allergy tags are worked out from ingredient names and have not been verified. Check the full ingredients and packets before cooking.</p>
     <label>Dislikes, separated by commas<input data-in="dislikes" value="${esc(n.dislikes.join(", "))}" placeholder="mushrooms, aubergine"></label>`)}
@@ -201,8 +201,8 @@ const views = {
     <div class="acts"><button class="btn" data-act="backup">Save a backup</button><label class="btn file">Restore a backup<input type="file" accept=".json,application/json" data-restore></label></div>
     ${own.length ? '<p class="soft small">The backup includes your book recipes, so keep it to yourself.</p>' : ""}`)}
     </div>
-    ${installer ? '<button class="btn wide" data-act="install">Install the app</button>' : ""}
-    <button class="fab" data-act="replan">${state.plan.length ? "Replan" : "Plan meals"}</button>`;
+    ${installer ? '<button class="btn wide" data-act="install">Install the app</button>' : ""}</section></div></div>
+    <div class="dock"><button class="btn main" data-act="replan">${go}</button></div></div>`;
   },
 
   plan() {
@@ -386,14 +386,14 @@ function dishesFor() {
 const freezerRoom = () => state.inputs.freezer - state.pantry.filter((b) => b.cooked && b.frozen).reduce((t, b) => t + b.qty, 0) - state.inputs.batches.reduce((t, b) => t + b.portions, 0);
 // Two dishes to cook in one go, with what the session makes, costs and takes.
 function prepCard(dishes, space) {
-  const cancel = '<button class="btn" data-pick="">Cancel</button>';
+  const cancel = '<button class="btn text" data-pick="">Cancel</button>';
   if (!dishes) return `<p class="soft">Finding two dishes that finish their packs</p><div class="acts">${cancel}</div>`;
   const pair = prepPair(dishes, recipes, { space, turn });
   if (!pair.length) return `<p>${dishes.length && space < 6 ? `There's room for ${Math.max(0, space)} more portions, and a session makes 6 or more. Raise your freezer space under Time and equipment.` : "No big batch fits your foods and equipment. Try Choose a dish."}</p><div class="acts">${cancel}</div>`;
   const meals = pair.reduce((t, d) => t + d.portions, 0), cost = pair.reduce((t, d) => t + d.each * d.portions, 0), minutes = pair.reduce((t, d) => t + handsOn(d.r), 0), slow = pair.filter((d) => d.r.handsOn);
   return `<p><strong>${meals} meals for about ${minutes} minutes of cooking${pair.length > 1 ? ", less if you overlap them" : ""}.</strong>${slow.length ? ` ${slow.length > 1 ? "Both pots" : "The slow pot"} then ${slow.length > 1 ? "look" : "looks"} after ${slow.length > 1 ? "themselves" : "itself"} for a few hours${slow.length > 1 ? ": use the slow cooker for one and the Dutch oven for the other" : ""}.` : ""} Costs about ${pounds(Math.round(cost))}, or ${pounds(Math.round(cost / meals))} a meal.</p>
     <ul class="rows dishes">${pair.map(({ r, portions }) => `<li><span><b>${esc(r.title)}</b><br><span class="small"><strong>${Math.round(r.protein)}g protein</strong>${estimated(r)}, ${portions} portions, ${timeOf(r)}</span></span></li>`).join("")}</ul>
-    <div class="acts"><button class="btn main" data-act="addprep">Add ${pair.length > 1 ? "both" : "it"}</button><button class="btn" data-act="otherprep">Show me others</button>${cancel}</div>`;
+    <div class="acts"><button class="btn" data-act="addprep">Add ${pair.length > 1 ? "both" : "it"}</button><button class="btn text" data-act="otherprep">Show me others</button>${cancel}</div>`;
 }
 
 // Setup: choose a dish to cook in bulk.
@@ -407,13 +407,13 @@ function freezerSection(stepper) {
   const groups = ["Burritos", "Noodles and soup", "Rice boxes", "Chilli, curry, stew", "Other"].filter((g) => dishes.some(({ r }) => group(r) === g));
   if (kind && groups.includes(kind)) dishes = dishes.filter(({ r }) => group(r) === kind);
   const shown = picking === "all" ? dishes : dishes.slice(0, 8);
-  return `<section class="freezer"><h2>Cook for the freezer</h2><p>Make a big batch in one go and freeze it in portions. Your plans then use it up over the coming weeks.</p>
-    ${n.batches.length ? `<ul class="rows">${n.batches.map((b) => `<li><span>${esc(recipe(b.recipeId).title)}<br><span class="small soft">${b.portions} portions to cook</span></span><button class="btn" data-unbatch="${b.id}">Remove</button></li>`).join("")}</ul>` : ""}
+  return `<section class="block"><h2>Cook for the freezer</h2><div class="panel freezer"><p>Make a big batch in one go and freeze it in portions. Your plans then use it up over the coming weeks.</p>
+    ${n.batches.length ? `<ul class="rows">${n.batches.map((b) => `<li><span>${esc(recipe(b.recipeId).title)}<br><span class="small soft">${b.portions} portions to cook</span></span><button class="btn text" data-unbatch="${b.id}">Remove</button></li>`).join("")}</ul>` : ""}
     ${frozen ? `<p>${frozen} cooked ${frozen === 1 ? "meal" : "meals"} in your freezer.</p>` : ""}
     ${frozen + coming ? stepper("Freezer meals to eat in this plan", "freezerMeals", freezerMeals(n), 0, 40) : ""}
-    ${picking === "prep" ? prepCard(ready, freezerRoom()) : picking ? `${stepper("About how many portions", "batchSize", state.batchSize, 2, 30)}<p class="soft small">Each dish is sized to finish its packs, so it can be a few portions either way.</p><div class="kinds">${["", ...groups].map((g) => `<button class="btn" data-kind="${g}" aria-pressed="${kind === g}">${g || "All"}</button>`).join("")}</div><ul class="rows dishes">${shown.map(({ r, each, portions, left }) => `<li><span><b>${esc(r.title)}</b><br><span class="small"><strong>${Math.round(r.protein)}g protein</strong>${estimated(r)}, ${portions} portions, about ${pounds(Math.round(each))} each. ${left < 50 ? "No fresh food left over" : `${pounds(Math.round(left))} of fresh food left over`}</span></span><button class="btn" data-addbatch="${esc(r.id)}" data-portions="${portions}" aria-label="Add ${portions} portions of ${esc(r.title)}">Add</button></li>`).join("") || `<li>${ready ? "No dish that freezes fits your foods and equipment." : "Sizing dishes to finish their packs"}</li>`}</ul>
-      <div class="acts">${dishes.length > shown.length ? `<button class="btn" data-pick="all">Show all ${dishes.length}</button>` : ""}<button class="btn" data-pick="">Cancel</button></div>` : `<div class="acts"><button class="btn main" data-pick="prep">Plan a prep session</button><button class="btn" data-pick="some">${n.batches.length ? "Add another dish" : "Choose a dish"}</button></div>`}
-    ${full ? `<p class="over small">That's more than your freezer space of ${n.freezer} portions. Raise it under Time and equipment if you have the room.</p>` : ""}</section>`;
+    ${picking === "prep" ? prepCard(ready, freezerRoom()) : picking ? `${stepper("About how many portions", "batchSize", state.batchSize, 2, 30)}<p class="soft small">Each dish is sized to finish its packs, so it can be a few portions either way.</p><div class="kinds">${["", ...groups].map((g) => `<button class="chip" data-kind="${g}" aria-pressed="${kind === g}">${g || "All"}</button>`).join("")}</div><ul class="rows dishes">${shown.map(({ r, each, portions, left }) => `<li><span><b>${esc(r.title)}</b><br><span class="small"><strong>${Math.round(r.protein)}g protein</strong>${estimated(r)}, ${portions} portions, about ${pounds(Math.round(each))} each. ${left < 50 ? "No fresh food left over" : `${pounds(Math.round(left))} of fresh food left over`}</span></span><button class="btn" data-addbatch="${esc(r.id)}" data-portions="${portions}" aria-label="Add ${portions} portions of ${esc(r.title)}">Add</button></li>`).join("") || `<li>${ready ? "No dish that freezes fits your foods and equipment." : "Sizing dishes to finish their packs"}</li>`}</ul>
+      <div class="acts">${dishes.length > shown.length ? `<button class="btn" data-pick="all">Show all ${dishes.length}</button>` : ""}<button class="btn text" data-pick="">Cancel</button></div>` : `<div class="acts"><button class="btn" data-pick="prep">Plan a prep session</button><button class="btn text" data-pick="some">${n.batches.length ? "Add another dish" : "Choose a dish"}</button></div>`}
+    ${full ? `<p class="over small">That's more than your freezer space of ${n.freezer} portions. Raise it under Time and equipment if you have the room.</p>` : ""}</div></section>`;
 }
 
 const packs = (b) => (b.pack === 1 && b.unit === "each" ? qty(b.item, b.packs, "each") : `${b.packs} × ${amount(b.pack, b.unit, info(b.item).one)}`);
