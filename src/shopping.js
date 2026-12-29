@@ -31,6 +31,10 @@ export const packsFor = (qty, pack) => Math.ceil(Math.round(qty * 1000) / Math.r
 // a pack one of each uses, only to decide between one pack and two.
 export const VAGUE_SHARE = { bunch: 1, handful: 0.25, sprig: 0.1 };
 
+// A little fresh food left in a pack simply goes in the dish, up to a quarter
+// more than the recipes ask for, so it isn't wasted.
+export const goesIn = (left, used) => left > 0.0005 && left <= used * 0.25 + 0.0005;
+
 // needs: [{ item, qty, unit, date? }] from every planned recipe, or
 // [{ item, vagueQty, vagueUnit, date? }] where the recipe gives no measurable
 // amount. today is the day of the shop. items supplies how long food keeps.
@@ -62,8 +66,9 @@ export function shoppingList(needs, pantry, prices, shop, today, items = []) {
     }
     const pack = toBase({ item, qty: price.pack, unit: price.unit });
     sameUnit(item, pack.unit, unit);
-    const packs = packsFor(shortfall, pack.qty);
-    buy.push({ item, unit, shortfall, pack: pack.qty, packs, pence: packs * price.pence, leftover: round(packs * pack.qty - shortfall), source: price.source, ...keeps });
+    const packs = packsFor(shortfall, pack.qty), over = round(packs * pack.qty - shortfall);
+    if (keeps.freeze && goesIn(over, shortfall)) keeps.freeze = round(keeps.freeze + over); // the pack end goes in the last dish
+    buy.push({ item, unit, shortfall, pack: pack.qty, packs, pence: packs * price.pence, leftover: over, source: price.source, ...keeps });
   }
 
   const vague = needs.filter((n) => n.vagueUnit);
@@ -112,6 +117,13 @@ export function allocate(uses, batches, today, life) {
     if (want > 0 && life != null && days(today, u.date) > life) late += want;
   }
   return { used: round(used), shortfall: round(shortfall), late: round(late), left };
+}
+
+// What the fresh food left in bought packs cost, in pence, not counting pack ends
+// small enough to go in the dish.
+export function freshLeft(list, items) {
+  const fresh = new Set(items.filter((i) => i.life !== null).map((i) => i.item));
+  return list.buy.reduce((t, b) => t + (fresh.has(b.item) && b.leftover > 0 && b.packs && !goesIn(b.leftover, b.shortfall) ? ((b.leftover / b.pack) * b.pence) / b.packs : 0), 0);
 }
 
 // complete is false when something to buy has no price, so the total is a minimum.

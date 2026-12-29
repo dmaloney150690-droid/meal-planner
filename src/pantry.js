@@ -20,7 +20,7 @@ export function pantryTotal(pantry, item, unit, today) {
   if (pantry.some((b) => b.plenty && itemKey(b.item) === itemKey(item))) return Infinity;
   let total = 0;
   for (const b of pantry) {
-    if (itemKey(b.item) !== itemKey(item) || !usable(b, today)) continue;
+    if (b.cooked || itemKey(b.item) !== itemKey(item) || !usable(b, today)) continue;
     const base = toBase(b);
     sameUnit(item, base.unit, unit);
     total += base.qty;
@@ -36,7 +36,7 @@ export function usePantry(pantry, needed, today) {
   let left = want.qty;
   const taken = new Map();
   pantry
-    .filter((b) => itemKey(b.item) === want.item && usable(b, today))
+    .filter((b) => !b.cooked && itemKey(b.item) === want.item && usable(b, today))
     .sort((a, b) => (a.useBy ?? "9999").localeCompare(b.useBy ?? "9999"))
     .forEach((b) => {
       const take = Math.min(left, toBase(b).qty);

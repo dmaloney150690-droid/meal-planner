@@ -3,18 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#17463c">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafd">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111318">
 <title>Meal planner</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="styles.css">
+<link rel="modulepreload" href="src/backup.js">
+<link rel="modulepreload" href="src/catalog.js">
+<link rel="modulepreload" href="src/icons.js">
+<link rel="modulepreload" href="src/kitchen.js">
+<link rel="modulepreload" href="src/meals.js">
+<link rel="modulepreload" href="src/pantry.js">
+<link rel="modulepreload" href="src/plan.js">
+<link rel="modulepreload" href="src/prices.js">
+<link rel="modulepreload" href="src/qr.js">
+<link rel="modulepreload" href="src/search.js">
+<link rel="modulepreload" href="src/share.js">
+<link rel="modulepreload" href="src/shopping.js">
+<link rel="modulepreload" href="src/spend.js">
+<link rel="modulepreload" href="src/units.js">
+<link rel="preload" href="data/recipes.json" as="fetch" crossorigin>
+<link rel="preload" href="data/items.json" as="fetch" crossorigin>
 </head>
 <body>
+<div class="progress" aria-hidden="true"></div>
 <nav aria-label="Sections">
-  <button data-go="setup">Setup</button>
-  <button data-go="plan">Plan</button>
-  <button data-go="list">List</button>
-  <button data-go="till">Till</button>
+  <button data-go="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Setup</button>
+  <button data-go="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Plan</button>
+  <button data-go="meals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7a2.5 2.5 0 0 1-2.5-2.5V3M9.5 3v4.5A2.5 2.5 0 0 1 7 10v11M17 21v-7h-3c0-6 1-10 3-11z"/></svg>Meals</button>
+  <button data-go="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg>List</button>
+  <button data-go="till"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Till</button>
 </nav>
 <main id="view" tabindex="-1"></main>
 <p id="toast" role="status"></p>
