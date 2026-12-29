@@ -218,3 +218,8 @@ summary::-webkit-details-marker { display: none; }
     .day .cook, #results .cook { max-width: 32rem; }
   }
 }
+
+/* Meals */
+.search { display: grid; gap: var(--s2); margin-bottom: var(--s3); }
+#results > p { margin-bottom: .75rem; }
+@media (min-width: 64rem) { .meals { max-width: 58rem; } .meals .find { max-width: 32rem; } }
