@@ -29,7 +29,7 @@ const fresh = () => ({
   view: "setup",
   inputs: { shop: "tesco", days: 5, start: today(), budget: 3000, protein: 100, calories: 2400, batch: true, freezer: 20, batches: [], freezerMeals: null, snacks: "quick", simple: true, work: true, maxMinutes: 45, meals: { breakfast: 0, lunch: 1, dinner: 1, snack: 0 }, allergens: [], dislikes: [], equipment: ["hob", "oven", "microwave"] },
   pantry: [], userPrices: [], plan: [], planned: null, ratings: {}, ticked: [], shops: [], startingWeekly: null,
-  seed: 1, spent: 0, bought: null, closeGap: null, undo: null, sent: null, backedUp: null, batchSize: 10,
+  seed: 1, spent: 0, bought: null, closeGap: null, undo: null, sent: null, backedUp: null, batchSize: 10, listAt: 0,
 });
 function load(saved) {
   const s = { ...fresh(), ...saved, inputs: { ...fresh().inputs, ...saved.inputs }, ratings: { ...saved.ratings }, undo: null }; // an old undo could bring back a recipe that has gone
@@ -45,7 +45,8 @@ function load(saved) {
   return s;
 }
 let state = load(stored(KEY) ?? {});
-if (state.plan.length) state.view = "plan"; // with a plan made, the app opens on it
+// With a plan made, the app opens on it, unless the list was in use in the last 3 hours: that is a shop in progress.
+if (state.plan.length && !(state.view === "list" && Date.now() - state.listAt < 3 * 3600e3)) state.view = "plan";
 let installer = null; // the browser's offer to install, once it makes one
 let code = null; // QR code on show
 const browse = { find: "", meal: "", only: "", shown: 20, adding: null }; // the Meals screen
@@ -506,6 +507,7 @@ view.addEventListener("focusout", (e) => { if (due && !e.relatedTarget?.closest?
 
 function render(top = false) {
   due = false;
+  if (state.view === "list") state.listAt = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { toast("This device is out of storage, so changes won't be saved"); }
   const open = [...view.querySelectorAll("details[open]")].map((d) => d.dataset.id);
   const attrs = ["data-lock", "data-swap", "data-tick", "data-price", "data-in", "data-staple", "data-cook", "data-useby", "data-sent", "data-kind", "data-much", "data-fav", "data-adding"];
