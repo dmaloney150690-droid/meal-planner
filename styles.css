@@ -238,3 +238,12 @@ aside > .small { margin-top: var(--s15); }
   .strip { margin-left: -4px; margin-right: -4px; padding: 4px; }
   .empty { max-width: 32rem; }
 }
+
+/* Meals */
+.search { display: grid; gap: var(--s2); margin-bottom: var(--s4); }
+.meals .chip { background: var(--card); }
+.meals .chip[aria-pressed=true] { background: var(--accent); }
+#results > p { margin-bottom: var(--s15); }
+#results > .panel + p { margin-top: var(--s2); }
+.inside > .full-recipe { padding-top: var(--s2); }
+@media (min-width: 64rem) { .meals .search { grid-template-columns: minmax(0, 1fr); } .meals .find { max-width: 32rem; } }
