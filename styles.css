@@ -1,10 +1,10 @@
 /* Tokens: every colour, size and space used below comes from here. Dark only. */
-@font-face { font-family: Inter; src: url("fonts/inter.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: Inter; src: url("fonts/inter.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 :root {
   --page: #1A1A1A; --card: #242424; --raised: #333333; --line: #383838; --edge: #8C8C8C;
   --ink: #F5F5F5; --muted: #B4B4B4; --accent: #8AB4F8; --on-accent: #1A1A1A; --pill: #3A4A63; --bad: #F6AEA9;
   --small: 400 .875rem/1.25rem Inter, system-ui, sans-serif; --body: 400 1rem/1.5rem Inter, system-ui, sans-serif;
-  --bold: 600; /* headings: the bundled Inter stops at 600 */
+  --bold: 700; /* headings */
   --label: var(--bold) 1.25rem/1.75rem Inter, system-ui, sans-serif; --section: var(--bold) 1.75rem/2.25rem Inter, system-ui, sans-serif; --title: var(--bold) 2rem/2.5rem Inter, system-ui, sans-serif;
   --s05: .25rem; --s1: .5rem; --s15: .75rem; --s2: 1rem; --s25: 1.25rem; --s3: 1.5rem; --s4: 2rem; --s5: 2.75rem;
   --card-r: 20px; --btn-r: 14px; --tick-r: 8px;
