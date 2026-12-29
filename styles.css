@@ -37,6 +37,7 @@ a { color: var(--accent); }
 .pad { padding: var(--s25); }
 .rows, .shelf { padding: var(--s05) var(--s25); }
 .panel > * + .rule, .rows > li + li, .shelf > li + li { border-top: 1px solid var(--line); }
+.rows .btn { flex: none; }
 .rows > li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 3.5rem; padding: var(--s15) 0; overflow-wrap: anywhere; }
 .block { margin-top: var(--s5); }
 .block > h2 { margin-bottom: var(--s2); }
@@ -151,13 +152,13 @@ body:has(.dock) #toast { bottom: calc(var(--bar) + 6rem); }
   .two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
   .two > * > .block:first-child { margin-top: 0; }
   .dock { display: none; }
-  .wide-only { display: inline-flex; }
+  .wide-only { display: block; }
   #toast, body:has(.dock) #toast { left: calc(50% + 7.5rem); bottom: var(--s4); }
 }
 
 /* Plan: a greeting, the next meal, then a row a meal that opens. The same rows show search results on Meals. */
 .hello { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); }
-.art { flex: none; width: 9.375rem; height: 4.5rem; fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.art { flex: 0 1 9.375rem; min-width: 0; height: 4.5rem; fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .empty { padding: var(--s25); background: var(--card); border-radius: var(--card-r); }
 .empty p { margin: var(--s1) 0 var(--s3); }
 .lead, .task { padding: var(--s25); }
@@ -276,10 +277,10 @@ aside > .small { margin-top: var(--s15); }
 @media (min-width: 64rem) { .cols > .first { grid-area: 1 / 1; } .cols > .first > .block:first-child { margin-top: 0; } }
 
 /* Setup */
-.stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 4.5rem; padding: var(--s15) var(--s25); }
+.stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--s1); min-height: 4.5rem; padding: var(--s15) var(--s25); }
 .stepper div { display: flex; align-items: center; }
-.stepper output { min-width: 2.75rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
-.stepper .btn { padding: 0; }
+.stepper output { min-width: 2rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stepper .btn { min-width: 2.75rem; min-height: 2.75rem; padding: 0; }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--s25); padding: var(--s25); font-weight: 600; cursor: pointer; }
 .toggle .small { display: block; margin-top: var(--s05); font-weight: 400; }
 .fold > summary { display: flex; align-items: center; gap: var(--s15); min-height: 3.75rem; padding: var(--s15) var(--s25); border-radius: var(--card-r); }
@@ -309,6 +310,7 @@ aside > .small { margin-top: var(--s15); }
 .freezer > * { margin-left: var(--s25); margin-right: var(--s25); }
 .freezer > .rows { margin-top: var(--s2); margin-bottom: var(--s2); padding: 0; border-radius: 0; }
 .freezer > .stepper { margin: 0; }
+.freezer .acts { gap: var(--s05); }
 .dishes > li > span { flex: 1; }
 .kinds { display: flex; gap: var(--s1); overflow-x: auto; scrollbar-width: none; margin: var(--s2) 0 0; padding: 4px var(--s25); }
 .kinds .chip { flex: none; }
@@ -318,3 +320,5 @@ aside > .small { margin-top: var(--s15); }
 /* Till */
 .till .rows { margin-top: var(--s2); }
 .till .field input { max-width: 16rem; }
+
+@media (max-width: 22rem) { .even { gap: var(--s05); } .even .btn { font-size: .875rem; } }
