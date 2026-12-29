@@ -216,7 +216,7 @@ const views = {
       sum.unfilled && warn(`<p><strong>${sum.unfilled} ${sum.unfilled === 1 ? "meal has" : "meals have"} no recipe${stale.length ? "" : " that fits"}.</strong> ${stale.length ? "Replan to fill the gaps." : "Allow more time, equipment or foods, or turn that meal off."}</p>`),
     ].filter(Boolean);
     const next = stale.length ? null : state.plan.find((s) => !s.done && s.recipeId && s.date >= today() && (s.leftover || s.cooked === s.id))?.id; // the one meal with a filled button
-    return `<div class="top"><h1>Your plan</h1><button class="btn" data-act="replan">Replan</button></div>${staleNote(stale)}
+    return `<div class="top"><h1>Your plan</h1>${stale.length ? "" : '<button class="btn" data-act="replan">Replan</button>'}</div>${staleNote(stale)}
     <div class="cols"><aside>${totals(sum)}
     ${problems.join("")}<p class="small soft">Replanning keeps the meals you've locked.</p></aside>
     <div>${sum.days.length > 1 ? `<div class="strip">${sum.days.map((d) => `<button data-day="${d.date}" class="${d.gap ? "short" : ""} ${d.date === today() ? "now" : ""}" aria-label="Go to ${day(d.date)}, ${Math.round(d.protein)}g protein"><span>${day(d.date, { weekday: "short" })}</span><strong>${Math.round(d.protein)}g</strong></button>`).join("")}</div>` : ""}
@@ -241,7 +241,7 @@ const views = {
     return `${sentList()}<div class="top"><h1>${SHOPS[state.inputs.shop]} list</h1></div>${staleNote(stale)}<div class="cols"><aside>${totals(sum)}
     ${list.buy.length ? `<div class="acts">${navigator.share ? '<button class="btn main" data-act="share">Share list</button>' : ""}<button class="btn ${navigator.share ? "text" : ""}" data-act="copy">Copy list</button><button class="btn text" data-act="qr" aria-expanded="${!!code}">${code ? "Hide QR code" : "Show QR code"}</button></div>${code ?? ""}` : ""}
     <p class="soft small">Estimates are rough and start the same for every shop. Tap a price to correct it.</p></aside><div>
-    ${aisles.map(([a, buy], i) => `<section class="${i ? "block" : "block first"}"><h2>${a}</h2><ul class="shelf">${buy.map(ticketRow).join("")}</ul></section>`).join("") || "<p>You already have everything for this plan.</p>"}
+    ${aisles.map(([a, buy], i) => `<section class="block"><h2>${a}</h2><ul class="shelf">${buy.map(ticketRow).join("")}</ul></section>`).join("") || "<p>You already have everything for this plan.</p>"}
     ${list.check.length ? `<section class="block"><h2>Check you have</h2><p class="soft small">The recipe gives no exact amount, so these are not in the total.</p><ul class="rows">${list.check.map((c) => `<li><label class="tick"><input type="checkbox" data-tick="check:${esc(c.item)}" ${state.ticked.includes(`check:${c.item}`) ? "checked" : ""}> ${esc(named(c.item))}</label><span class="soft">${c.amount === "to taste" && !items.find((i) => i.item === c.item)?.staple ? "amount not given" : c.amount}${c.buy ? ", fresh" : ""}</span></li>`).join("")}</ul></section>` : ""}
     ${list.have.length ? `<section class="block"><h2>Already have</h2><ul class="rows">${list.have.map((h) => `<li><span>${esc(named(h.item))}</span><span class="soft">uses ${qty(h.item, h.used, h.unit)}</span></li>`).join("")}</ul></section>` : ""}
     ${leftoverSection(sum.leftovers, ups)}

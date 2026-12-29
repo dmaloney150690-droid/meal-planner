@@ -2,7 +2,7 @@
 @font-face { font-family: Inter; src: url("fonts/inter.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
 :root {
   --page: #F7F8FA; --surface: #FFFFFF; --ink: #111827; --muted: #5B6472; --line: #E3E6EB; --edge: #858E9B;
-  --accent: #0F766E; --on-accent: #FFFFFF; --tint: #E6F2F0; --bad: #B42318; --track: #E3E6EB;
+  --accent: #0F766E; --on-accent: #FFFFFF; --tint: #E6F2F0; --bad: #B42318; --track: #E3E6EB; --press: #000;
   --small: .875rem/1.25rem; --body: 1rem/1.5rem; --head: 1.25rem/1.75rem; --title: 1.75rem/2rem;
   --s05: .25rem; --s1: .5rem; --s2: 1rem; --s3: 1.5rem; --s4: 2rem; --s6: 3rem;
   --r1: 8px; --r2: 12px;
@@ -14,7 +14,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #0E1116; --surface: #171B22; --ink: #E8EBF0; --muted: #9AA4B2; --line: #272D37; --edge: #6B7585;
-    --accent: #2DD4BF; --on-accent: #0E1116; --tint: #12302F; --bad: #FDA29B; --track: #272D37;
+    --accent: #2DD4BF; --on-accent: #0E1116; --tint: #12302F; --bad: #FDA29B; --track: #272D37; --press: #FFF;
     --shadow: none; --lift: 0 4px 16px #0008;
   }
 }
@@ -47,6 +47,7 @@ a { color: var(--accent); }
 .block > h2 + p { margin: 0 0 var(--s2); }
 .cols, .two { display: grid; gap: var(--s4); }
 .cols > *, .two > * { min-width: 0; }
+.cols > * > .block:first-child, .two > * > .block:first-child { margin-top: 0; }
 .note { display: flex; gap: var(--s1); margin-top: var(--s2); padding: var(--s2); background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--bad); border-radius: var(--r1); font-size: .875rem; line-height: 1.25rem; }
 .note .icon { color: var(--bad); }
 .note .btn { margin-top: var(--s1); }
@@ -64,9 +65,10 @@ button, summary, .btn, .chips label { cursor: pointer; touch-action: manipulatio
 .btn.text { border-color: transparent; background: none; color: var(--accent); padding: 0 var(--s1); }
 .btn.text[aria-pressed=true] { background: var(--tint); }
 .btn.wide { width: 100%; margin-top: var(--s2); }
-.btn::after, .chip::after, .chips label::after, .star::after, summary::after, nav button::after, .ticket::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; pointer-events: none; transition: opacity var(--quick); }
-@media (hover: hover) { .btn:hover::after, .chip:hover::after, .chips label:hover::after, .star:hover::after, summary:hover::after, nav button:hover::after, .ticket:hover::after { opacity: .06; } .btn.main:hover::after { opacity: .12; } }
-.btn:active::after, .chip:active::after, .chips label:active::after, .star:active::after, summary:active::after, nav button:active::after, .ticket:active::after { opacity: .12; }
+.btn::after, .chip::after, .chips label::after, .star::after, summary::after, nav button::after, .strip button::after, .ticket::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--press); opacity: 0; pointer-events: none; transition: opacity var(--quick); }
+@media (hover: hover) { .btn:hover::after, .chip:hover::after, .chips label:hover::after, .star:hover::after, summary:hover::after, nav button:hover::after, .strip button:hover::after, .ticket:hover::after { opacity: .05; } .btn.main:hover::after { opacity: .12; } }
+.btn:active::after, .chip:active::after, .chips label:active::after, .star:active::after, summary:active::after, nav button:active::after, .strip button:active::after, .ticket:active::after { opacity: .08; }
+.btn.main::after { background: #000; }
 .btn.main:active::after { opacity: .2; }
 .btn:active, .chip:active, .chips label:active, .star:active { transform: scale(.98); }
 .btn:disabled { opacity: .45; cursor: default; transform: none; }
@@ -93,7 +95,7 @@ input[role=switch]::before { content: ""; width: 1rem; height: 1rem; border-radi
 input[role=switch]:checked::before { background: var(--on-accent); transform: translateX(1.125rem); }
 .tick { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; font-weight: 400; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s1); }
-.chips label, .chip { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .75rem; border: 1px solid var(--line); border-radius: var(--r1); background: var(--surface); font-size: .875rem; line-height: 1.25rem; font-weight: 500; transition: transform var(--quick); }
+.chips label, .chip { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 .75rem; border: 1px solid var(--line); border-radius: var(--r1); background: var(--surface); font-size: .875rem; line-height: 1.25rem; font-weight: 500; transition: transform var(--quick); }
 .chips label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; appearance: none; }
 .chips label:has(:checked), .chip[aria-pressed=true] { background: var(--tint); border-color: var(--accent); color: var(--accent); }
 .chips label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -142,7 +144,6 @@ body:has(.dock) #toast { bottom: calc(var(--bar) + 5.5rem); }
   .cols { grid-template-columns: minmax(0, 1fr) 20rem; gap: var(--s6); align-items: start; }
   .cols > aside { grid-column: 2; grid-row: 1; position: sticky; top: var(--s4); }
   .two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .two > * > .block:first-child { margin-top: 0; }
   #toast, body:has(.dock) #toast { left: calc(50% + 7rem); bottom: var(--s4); }
 }
 
@@ -195,6 +196,7 @@ summary::-webkit-details-marker { display: none; }
 .full-recipe ul li + li { margin-top: var(--s05); }
 .cook { align-items: end; margin-top: var(--s2); }
 @media (max-width: 23.4rem) { .meal > .acts > .btn:not(.text) { padding: 0 .75rem; } .meal .btn.text, .meal summary { padding: 0 .375rem; } }
+@media (max-width: 63.99rem) { .meal > .acts > .text:first-child, .meal > .acts > details:first-child > summary { margin-left: calc(var(--s1) * -1); } }
 /* Browsers that allow it keep Recipe in the row of buttons while the recipe opens underneath. */
 @supports selector(::details-content) {
   .meal details { display: contents; }
