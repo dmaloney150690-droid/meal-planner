@@ -145,3 +145,76 @@ body:has(.dock) #toast { bottom: calc(var(--bar) + 5.5rem); }
   .two > * > .block:first-child { margin-top: 0; }
   #toast, body:has(.dock) #toast { left: calc(50% + 7rem); bottom: var(--s4); }
 }
+
+/* Plan: one panel a day, one row a meal. The same rows show search results on Meals. */
+.sum { padding: var(--s2); }
+.sum > div + div { margin-top: var(--s2); }
+.sum .line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s2); }
+.sum dt, .sum dd { font-size: .875rem; line-height: 1.25rem; color: var(--muted); }
+.sum dd b { font-size: 1rem; line-height: 1.5rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sum dd b.over { color: var(--bad); }
+.sum .meter { margin-top: var(--s05); }
+aside > .small { margin-top: var(--s2); }
+.strip { display: flex; overflow-x: auto; scrollbar-width: none; margin-bottom: var(--s3); border-bottom: 1px solid var(--line); }
+.strip button { position: relative; flex: 1 0 3.5rem; padding: var(--s1) 0 .75rem; border: 0; background: none; color: var(--muted); font-size: .875rem; line-height: 1.25rem; }
+.strip button:focus-visible { outline-offset: -2px; border-radius: var(--r1); }
+.strip strong { display: block; font-size: 1rem; line-height: 1.5rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.strip .now, .strip .now strong { color: var(--accent); }
+.strip .now::before { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--accent); }
+.strip .short strong { color: var(--bad); }
+.day { scroll-margin-top: var(--s2); }
+.day + .day, .bulk + .day { margin-top: var(--s4); }
+.day header { margin-bottom: .75rem; }
+.day header p { margin-top: var(--s05); }
+.bulk > h2 { margin-bottom: .75rem; }
+.meal { padding: var(--s2); }
+.meal + .meal { border-top: 1px solid var(--line); }
+.meal > p, .meal .head p { margin: 0; }
+.meal > p { margin-top: var(--s1); }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); }
+.head h3 { overflow-wrap: anywhere; }
+.head .icon { width: 1rem; height: 1rem; margin-left: var(--s05); vertical-align: -2px; color: var(--accent); }
+.num { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.num strong { display: block; }
+.meal > .acts { gap: 0; margin-top: .75rem; }
+.meal > .acts > .btn:not(.text) { margin-right: var(--s1); }
+.eaten h3 { color: var(--muted); font-weight: 500; }
+.marked { display: inline-flex; align-items: center; gap: var(--s05); min-height: 2.75rem; margin: 0 var(--s1) 0 0; font-size: .875rem; font-weight: 600; }
+.marked .icon { color: var(--accent); }
+.useup, .freeze { color: var(--accent); }
+.star { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-left: auto; padding: 0; border: 0; border-radius: var(--r1); background: none; color: var(--muted); }
+.star[aria-pressed=true] { color: var(--accent); }
+.star[aria-pressed=true] svg { fill: currentColor; }
+.meal summary { display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 var(--s1); border-radius: var(--r1); list-style: none; color: var(--accent); font-size: .875rem; line-height: 1.25rem; font-weight: 600; }
+summary::-webkit-details-marker { display: none; }
+.meal details[open] { flex: 0 0 100%; order: 9; }
+.meal .full-recipe { max-width: 40rem; padding: var(--s1) 0; }
+.full-recipe .acts { margin: 0 0 var(--s2); }
+.full-recipe ul, .full-recipe ol { margin: var(--s2) 0; padding-left: 1.25rem; }
+.full-recipe li + li { margin-top: var(--s1); }
+.full-recipe ul li + li { margin-top: var(--s05); }
+.cook { align-items: end; margin-top: var(--s2); }
+@media (max-width: 23.4rem) { .meal > .acts > .btn:not(.text) { padding: 0 .75rem; } .meal .btn.text, .meal summary { padding: 0 .375rem; } }
+/* Browsers that allow it keep Recipe in the row of buttons while the recipe opens underneath. */
+@supports selector(::details-content) {
+  .meal details { display: contents; }
+  .meal details::details-content { flex: 0 0 100%; order: 9; display: none; }
+  .meal details[open]::details-content { display: block; }
+}
+@media (min-width: 64rem) {
+  .day header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+  .day header p { margin: 0; }
+  @supports selector(::details-content) {
+    .day .meal, #results .meal { display: grid; grid-template-columns: minmax(0, 1fr) 4rem 6rem 3.25rem 4.25rem 4.25rem 2.75rem; align-items: center; column-gap: var(--s05); }
+    #results .meal { grid-template-columns: minmax(0, 1fr) 4rem 8rem 4.25rem 2.75rem; }
+    .day .head, #results .head, .day .meal > .acts, #results .meal > .acts { display: contents; }
+    .day .meal > *, #results .meal > * { grid-column: 1; }
+    .day .num, #results .num { grid-area: 1 / 2; margin-right: var(--s2); }
+    .day .acts > .btn:not(.text), .day .marked, #results .acts > .btn:not(.text) { grid-area: 1 / 3; margin: 0; justify-self: end; }
+    .day .acts > [data-swap] { grid-area: 1 / 4; } .day .acts > [data-lock] { grid-area: 1 / 5; }
+    .day .acts summary { grid-area: 1 / 6; justify-content: center; } .day .acts > .star { grid-area: 1 / 7; }
+    #results .acts summary { grid-area: 1 / 4; justify-content: center; } #results .acts > .star { grid-area: 1 / 5; }
+    .day details::details-content, #results details::details-content, .day .cook, #results .cook { grid-column: 1 / -1; }
+    .day .cook, #results .cook { max-width: 32rem; }
+  }
+}
