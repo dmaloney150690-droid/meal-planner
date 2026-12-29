@@ -9,7 +9,7 @@ import { itemKey, round } from "./units.js";
 // as well if it is from the freezer. inputs.batches are big batches still to cook
 // for the freezer: { id, recipeId, portions }.
 export const MEALS = ["breakfast", "lunch", "dinner", "snack"];
-const PLAN_INPUTS = ["days", "start", "meals", "allergens", "dislikes", "equipment", "maxMinutes", "batch", "freezer", "batches", "freezerMeals", "snacks"];
+const PLAN_INPUTS = ["days", "start", "meals", "allergens", "dislikes", "equipment", "maxMinutes", "batch", "freezer", "batches", "freezerMeals", "snacks", "simple"];
 const SHELLFISH = ["crustaceans", "molluscs"];
 // Words people type that cover several allergen tags, or foods with other names.
 const GROUPS = { dairy: ["milk"], eggs: ["egg"], nut: ["nuts", "peanuts"], nuts: ["nuts", "peanuts"], seafood: ["fish", ...SHELLFISH], shellfish: SHELLFISH, wheat: ["gluten"] };
@@ -50,20 +50,52 @@ const sold = (r, inputs) => !r.shops || r.shops.includes(inputs.shop);
 // Snacks can be kept to ones that are ready to eat or take a few minutes.
 const suits = (r, meal, inputs) => r.meals.includes(meal) && (meal !== "snack" || inputs.snacks !== "quick" || !!r.ready);
 
+// What goes with the meat or fish. Onions, garlic, herbs and fruit don't count as vegetables.
+const FILLING = /^(?!cauliflower rice|nori|granola)/, STARCH = /potatoes$|self-raising flour|lentils|chickpeas|frozen chips|hash browns|(kidney|black|butter|cannellini|mixed|baked) beans/;
+const FLAVOUR = /onions|shallots|garlic|ginger|chillies|lemon|limes?\b|oranges|apples|bananas|grapes|berries|pomegranate|^fresh |galangal|potatoes$/;
+const VEG = /chopped tomatoes|passata|pasta sauce|sweetcorn|mushy peas|roasted peppers|frozen (peas|mixed vegetables|green beans|edamame)|chickpeas|lentils|(kidney|black|butter|cannellini|mixed) beans/;
+// What a lunch or dinner lacks: "carbs", "veg" or null when it is a whole meal.
+export function lacks(recipe, byName) {
+  if (recipe.ready || !recipe.meals.some((m) => m === "lunch" || m === "dinner")) return null;
+  const has = (test) => recipe.needs.some((n) => byName.has(n.item) && test(n.item, byName.get(n.item).aisle));
+  if (!has((n, aisle) => STARCH.test(n) || aisle === "Bakery" || (aisle === "Rice, pasta and grains" && FILLING.test(n)))) return "carbs";
+  return has((n, aisle) => VEG.test(n) || (aisle === "Fruit and veg" && !FLAVOUR.test(n))) ? null : "veg";
+}
+
+// Minutes spent at the cooker. A slow cooker or a pot in the oven is left alone, so only
+// the hands-on part counts. Slow cooker recipes that don't say are taken as 20 minutes.
+export const handsOn = (r) => r.handsOn ?? (r.minutes >= 120 && r.equipment.includes("slowcooker") ? 20 : r.minutes ?? 0);
+// Simple cooking: a whole meal in 25 minutes or less at the cooker, from no more than 8 things that
+// aren't cupboard basics, in 7 steps or fewer. Anything longer belongs in a freezer batch.
+const QUICK = 25;
+const basic = (i) => i.staple || i.aisle.startsWith("Oils");
+export const isEasy = (r, byName) => !!r.ready || (!lacks(r, byName) && handsOn(r) <= QUICK && r.method.length <= 7 && r.needs.filter((n) => byName.has(n.item) && !basic(byName.get(n.item))).length <= 8);
+
+// Which list of recipes a meal is planned from. Kept simple, a breakfast from
+// Monday to Friday is one that takes a few minutes: eggs, or skyr with honey or fruit.
+const weekday = (date) => ![0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
+export const menuFor = (inputs, meal, date) => (inputs.simple && meal === "breakfast" && weekday(date) ? "quick breakfast" : meal);
+function menu(name, allowed, inputs, byName) {
+  const meal = name === "quick breakfast" ? "breakfast" : name, all = allowed.filter((r) => suits(r, meal, inputs));
+  if (!inputs.simple || meal === "snack") return all;
+  const easy = all.filter((r) => (name === "quick breakfast" ? r.ready : isEasy(r, byName)));
+  return easy.length ? easy : all; // better a longer recipe than no meal
+}
+
 // equipment entries such as "airfryer|oven" need only one of the two. A recipe
 // with no known time is allowed; the screen says the time is not given.
 export function eligible(recipes, inputs, items, ratings = {}) {
   const byName = new Map(items.map((i) => [i.item, i]));
   return recipes.filter(
-    (r) => (r.minutes ?? 0) <= inputs.maxMinutes && sold(r, inputs) && r.equipment.every((e) => e.split("|").some((k) => inputs.equipment.includes(k))) && (ratings[r.id] ?? 0) >= 0 && safeFor(r, inputs, byName),
+    (r) => handsOn(r) <= inputs.maxMinutes && sold(r, inputs) && r.equipment.every((e) => e.split("|").some((k) => inputs.equipment.includes(k))) && (ratings[r.id] ?? 0) >= 0 && safeFor(r, inputs, byName),
   );
 }
 
 // Dishes worth cooking in bulk. The time limit is for everyday meals, so it is ignored.
 export const freezerDishes = (recipes, inputs, items, ratings) => eligible(recipes, { ...inputs, maxMinutes: Infinity }, items, ratings).filter((r) => r.freezes);
 export const isSafe = (recipe, inputs, items) => safeFor(recipe, inputs, new Map(items.map((i) => [i.item, i])));
-// Frozen meals to eat in one plan: every other day unless the user has said.
-export const freezerMeals = (inputs) => inputs.freezerMeals ?? Math.ceil(inputs.days / 2);
+// Frozen meals to eat in one plan: one a day kept simple, or every other day, unless the user has said.
+export const freezerMeals = (inputs) => inputs.freezerMeals ?? (inputs.simple ? inputs.days : Math.ceil(inputs.days / 2));
 
 export const shopDay = (inputs, today) => (today && today > inputs.start ? today : inputs.start);
 const estimates = (shop, items) => items.map(({ item, pack, unit, pence }) => ({ shop, item, pack, unit, pence, source: "estimate" }));
@@ -78,7 +110,7 @@ export function buildPlan(inputs, recipes, items, extras = {}) {
   const { previous = [], ratings = {}, pantry = [], today, seed = 1, effort } = extras;
   const byId = new Map(recipes.map((r) => [r.id, r])), byName = new Map(items.map((i) => [i.item, i]));
   const allowed = eligible(recipes, inputs, items, ratings);
-  const options = Object.fromEntries(MEALS.map((m) => [m, allowed.filter((r) => suits(r, m, inputs))]));
+  const options = Object.fromEntries([...MEALS, "quick breakfast"].map((m) => [m, menu(m, allowed, inputs, byName)]));
   // Cooked food, in the house or about to be.
   const stock = [...pantry.filter((b) => b.cooked), ...(inputs.batches ?? []).map((b) => ({ cooked: b.recipeId, qty: b.portions, frozen: true }))]
     .filter((b) => byId.has(b.cooked) && safeFor(byId.get(b.cooked), inputs, byName)).map((b) => ({ ...b, left: b.qty }));
@@ -91,7 +123,7 @@ export function buildPlan(inputs, recipes, items, extras = {}) {
     for (const meal of MEALS) {
       const portions = inputs.meals[meal] ?? 0, id = `${date}-${meal}`, old = kept.get(id);
       if (old?.done) slots.push({ ...old, day: dayNo(date), fixed: true });
-      else if (portions) slots.push({ id, date, meal, recipeId: null, cooked: id, portions, locked: false, ...old, ...(old && { portions, cooked: kept.has(old.cooked) ? old.cooked : id }), day: dayNo(date), fixed: !!old });
+      else if (portions) slots.push({ id, date, meal, recipeId: null, cooked: id, portions, locked: false, ...old, ...(old && { portions, cooked: kept.has(old.cooked) ? old.cooked : id }), day: dayNo(date), menu: menuFor(inputs, meal, date), fixed: !!old });
     }
   }
   const open = (b, s) => !s.fixed && s.portions <= b.left && (!today || s.date >= today) && usable(b, s.date) && byId.get(b.cooked).meals.includes(s.meal);
@@ -99,29 +131,29 @@ export function buildPlan(inputs, recipes, items, extras = {}) {
   const sameDay = (b, s) => slots.some((x) => x.date === s.date && x.recipeId === b.cooked);
   // Chilled food is used up first, on days without that dish if it can be helped.
   for (const b of stock.filter((b) => !b.frozen)) for (const again of [false, true]) for (const s of slots) if (open(b, s) && (again || !sameDay(b, s))) eat(b, s);
-  // Frozen meals can wait, so they are spread out and the dishes take turns.
+  // Frozen meals can wait, so they are spread over the days and the dishes take turns.
   for (let n = freezerMeals(inputs) - slots.filter((s) => s.frozen).length; n > 0; n--) {
     let best = null;
     for (const b of stock.filter((b) => b.frozen)) for (const s of slots) if (open(b, s) && !sameDay(b, s)) {
-      const same = slots.filter((x) => x.recipeId === b.cooked), gap = Math.min(99, ...same.map((x) => Math.abs(x.day - s.day)));
-      if (!best || same.length < best.used || (same.length === best.used && gap > best.gap)) best = { b, s, gap, used: same.length };
+      const today = slots.filter((x) => x.frozen && x.date === s.date).length, same = slots.filter((x) => x.recipeId === b.cooked), gap = Math.min(99, ...same.map((x) => Math.abs(x.day - s.day)));
+      if (!best || (today - best.today || same.length - best.used || best.gap - gap) < 0) best = { b, s, gap, today, used: same.length };
     }
     if (!best) break;
     eat(best.b, best.s);
   }
   // No point cooking a dish there is still plenty of in the freezer.
-  for (const m of MEALS) {
+  for (const m of Object.keys(options)) {
     const others = options[m].filter((r) => !stock.some((b) => b.frozen && b.cooked === r.id && b.left >= 1));
     if (others.length) options[m] = others;
   }
   const tools = scoring(inputs, recipes, items, extras);
-  let best = search(slots.map((s) => ({ ...s })), options, tools, { batch: inputs.batch, seed, effort });
+  let best = search(slots.map((s) => ({ ...s })), options, tools, { batch: inputs.batch, simple: inputs.simple, seed, effort });
   // Look harder before saying the budget cannot be met.
   if (scoreSlots(tools, best).pence > inputs.budget) {
-    const again = search(slots.map((s) => ({ ...s })), options, tools, { batch: inputs.batch, seed: seed + 1000, effort: (effort ?? 1) * 2 });
+    const again = search(slots.map((s) => ({ ...s })), options, tools, { batch: inputs.batch, simple: inputs.simple, seed: seed + 1000, effort: (effort ?? 1) * 2 });
     if (scoreSlots(tools, again).points < scoreSlots(tools, best).points) best = again;
   }
-  return best.map(({ day, fixed, ...s }) => s);
+  return best.map(({ day, fixed, menu: _, ...s }) => s);
 }
 
 // The cheapest plan found that meets protein every day, as { pence, plan }: first
@@ -149,7 +181,9 @@ export function swapMeal(plan, id, recipes, inputs, items, extras = {}) {
   if (!slot || slot.locked || slot.done) return { plan, changed: false };
   const group = plan.filter((s) => s === slot || (s.recipeId && !s.leftover && !slot.leftover && s.cooked === slot.cooked));
   if (group.some((s) => s.locked)) return { plan, changed: false };
-  const fits = eligible(recipes, inputs, items, extras.ratings).filter((r) => group.every((s) => suits(r, s.meal, inputs)) && r.keeps >= group.length && r.id !== slot.recipeId);
+  const allowed = eligible(recipes, inputs, items, extras.ratings), byName = new Map(items.map((i) => [i.item, i]));
+  const menus = [...new Set(group.map((s) => menuFor(inputs, s.meal, s.date)))].map((m) => new Set(menu(m, allowed, inputs, byName)));
+  const fits = allowed.filter((r) => menus.every((m) => m.has(r)) && r.keeps >= group.length && r.id !== slot.recipeId);
   if (!fits.length) return { plan, changed: false };
   let tried = [...(slot.tried ?? []), slot.recipeId], fresh = fits.filter((r) => !tried.includes(r.id));
   if (!fresh.length) { tried = [slot.recipeId]; fresh = fits; }
@@ -199,9 +233,9 @@ export function useUps(needs, pantry, list, items) {
 
 // The batch size near the one asked for that best finishes its packs, counting
 // fresh food left over as money lost.
-export function batchSize(recipe, wanted, { pantry, prices, shop, date, items }) {
+export function batchSize(recipe, wanted, { most = Infinity, pantry, prices, shop, date, items }) {
   let best = null;
-  for (const portions of [0, 1, -1, 2, -2, 3].map((d) => wanted + d).filter((n) => n >= 2)) {
+  for (const portions of [0, 1, -1, 2, -2, 3].map((d) => Math.min(wanted, most) + d).filter((n) => n >= 2 && n <= most)) {
     const list = shoppingList(batchNeeds([{ id: "x", recipeId: recipe.id, portions }], [recipe], date), pantry, prices, shop, date, items);
     const { pence } = totalSpend(list), left = freshLeft(list, items), each = (pence + left) / portions;
     if (!best || each < best.rank - 0.5) best = { portions, each: pence / portions, left, rank: each };
@@ -214,9 +248,32 @@ export function batchSize(recipe, wanted, { pantry, prices, shop, date, items })
 export function rankDishes(recipes, inputs, items, { ratings, wanted, ...at }) {
   const meals = MEALS.reduce((t, m) => t + (inputs.meals[m] ?? 0), 0) || 2;
   return freezerDishes(recipes, inputs, items, ratings).filter((r) => !(inputs.batches ?? []).some((b) => b.recipeId === r.id)).map((r) => {
-    const size = batchSize(r, wanted, { ...at, shop: inputs.shop, items });
+    const size = batchSize(r, wanted, { ...at, most: r.handsOn ? r.servings : Infinity, // what fits in the pot
+      shop: inputs.shop, items });
     return { id: r.id, ...size, order: (size.rank + 50) / Math.min(inputs.protein / meals, r.protein) ** 2 };
   }).sort((a, b) => a.order - b.order);
+}
+
+// Two big batches to cook in one session of 2 hours or less, from different meats so
+// the freezer isn't all one thing. Only recipes written for 6 or more, whose times are
+// for that many. A slow cooker or a pot in the oven only counts for its hands-on time. Pork is left for the user to choose. One dish when no two fit.
+// turn moves on to other pairs. space is how many portions the freezer has room for.
+const SESSION = 120, MEAT = /chicken|turkey|beef|venison|lamb|fish|salmon/, PORK = /pork|bacon|ham$|sausage|chorizo|prosciutto/;
+export function prepPair(dishes, recipes, { space, turn = 0 }) {
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  const meat = (d) => byId.get(d.id).needs.map((n) => MEAT.exec(n.item)?.[0]).find(Boolean);
+  const good = dishes.filter((d) => { const r = byId.get(d.id); return r && d.portions <= space && r.servings >= 6 && r.protein >= 40 && r.minutes && handsOn(r) <= SESSION && !r.needs.some((n) => PORK.test(n.item)); });
+  const pairs = good.flatMap((a, i) => good.slice(i + 1).map((b, k) => ({ both: [a, b], order: 2 * i + k })))
+    .filter(({ both: [a, b] }) => a.portions + b.portions <= space && handsOn(byId.get(a.id)) + handsOn(byId.get(b.id)) <= SESSION && meat(a) !== meat(b))
+    .sort((a, b) => a.order - b.order).map((p) => p.both);
+  if (!pairs.length) return good.length ? [good[turn % good.length]] : [];
+  // Each offer after the first changes both dishes if it can.
+  const offers = [];
+  while (pairs.length) {
+    const last = offers.at(-1) ?? [], next = pairs.findIndex((p) => !p.some((d) => last.includes(d)));
+    offers.push(...pairs.splice(Math.max(0, next), 1));
+  }
+  return offers[turn % offers.length];
 }
 
 // spent is what has already been bought for this plan.

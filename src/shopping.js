@@ -25,7 +25,10 @@ function toCheck(needs, bought, pantry, today) {
 }
 
 const days = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
-export const packsFor = (qty, pack) => Math.ceil(Math.round(qty * 1000) / Math.round(pack * 1000));
+// Amounts are kept to 3 decimal places, so a recipe shared into thirds can add up to a
+// few thousandths over a full pack, or over what is in the house. That buys nothing.
+export const SLACK = 0.008;
+export const packsFor = (qty, pack) => Math.max(0, Math.ceil((qty - SLACK) / pack));
 
 // Fresh amounts given as handfuls are bought as whole packs. Roughly how much of
 // a pack one of each uses, only to decide between one pack and two.
@@ -56,7 +59,7 @@ export function shoppingList(needs, pantry, prices, shop, today, items = []) {
     uses.sort((a, b) => a.date.localeCompare(b.date));
     const { used, late, shortfall } = allocate(uses, pantryFor(pantry, item, unit), today, info.get(item)?.life);
     if (used > 0) have.push({ item, used, unit });
-    if (shortfall <= 0) continue;
+    if (shortfall <= SLACK) continue;
 
     const keeps = late > 0 ? { [info.get(item).freezes ? "freeze" : "spoils"]: late } : {};
     const price = priceFor(prices, shop, item);
@@ -66,7 +69,7 @@ export function shoppingList(needs, pantry, prices, shop, today, items = []) {
     }
     const pack = toBase({ item, qty: price.pack, unit: price.unit });
     sameUnit(item, pack.unit, unit);
-    const packs = packsFor(shortfall, pack.qty), over = round(packs * pack.qty - shortfall);
+    const packs = packsFor(shortfall, pack.qty), over = Math.max(0, round(packs * pack.qty - shortfall));
     if (keeps.freeze && goesIn(over, shortfall)) keeps.freeze = round(keeps.freeze + over); // the pack end goes in the last dish
     buy.push({ item, unit, shortfall, pack: pack.qty, packs, pence: packs * price.pence, leftover: over, source: price.source, ...keeps });
   }
